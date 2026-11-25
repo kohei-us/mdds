@@ -1,4 +1,4 @@
-mdds 4.0.1
+mdds 4.1.0
 
 * rtree
 
@@ -23,6 +23,10 @@ mdds 4.0.1
     invalid.  When the root node gets split, the new root node has
     only two child nodes.  This was reported as an error whenever the
     minimum node size was larger than two.
+
+  * search() no longer uses std::function to evaluate the search
+    conditions, and tests each child node before descending into it.
+    This speeds up all searches.
 
 mdds 4.0.0
 

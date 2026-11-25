@@ -804,12 +804,15 @@ private:
     template<typename FuncT>
     void descend_with_func(FuncT func) const;
 
-    using search_condition_type = std::function<bool(const node_store&)>;
-
-    template<typename ResT>
+    /**
+     * Collect all values under a directory node that satisfy the value
+     * condition.  The directory node itself is not tested against the
+     * directory condition.  Only its child directory nodes are.
+     */
+    template<typename ResT, typename DirCondT, typename ValueCondT>
     void search_descend(
-        size_t depth, const search_condition_type& dir_cond, const search_condition_type& value_cond,
-        typename ResT::node_store_type& ns, ResT& results) const;
+        std::size_t depth, const DirCondT& dir_cond, const ValueCondT& value_cond, typename ResT::node_store_type& ns,
+        ResT& results) const;
 
     void shrink_tree_upward(node_store* ns, const extent_type& bb_affected);
 

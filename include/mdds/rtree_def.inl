@@ -1431,128 +1431,120 @@ template<typename KeyT, typename ValueT, typename Traits>
 typename rtree<KeyT, ValueT, Traits>::const_search_results rtree<KeyT, ValueT, Traits>::search(
     const point_type& pt, search_type st) const
 {
-    search_condition_type dir_cond, value_cond;
-
     switch (st)
     {
         case search_type::overlap:
         {
-            dir_cond = [&pt](const node_store& ns) -> bool { return ns.extent.contains(pt); };
+            auto cond = [&pt](const node_store& ns) -> bool { return ns.extent.contains(pt); };
 
-            value_cond = dir_cond;
-            break;
+            const_search_results ret;
+            search_descend(0, cond, cond, m_root, ret);
+            return ret;
         }
         case search_type::match:
         {
-            dir_cond = [&pt](const node_store& ns) -> bool { return ns.extent.contains(pt); };
+            auto dir_cond = [&pt](const node_store& ns) -> bool { return ns.extent.contains(pt); };
 
-            value_cond = [&pt](const node_store& ns) -> bool { return ns.extent.start == pt && ns.extent.end == pt; };
+            auto value_cond = [&pt](const node_store& ns) -> bool {
+                return ns.extent.start == pt && ns.extent.end == pt;
+            };
 
-            break;
+            const_search_results ret;
+            search_descend(0, dir_cond, value_cond, m_root, ret);
+            return ret;
         }
-        default:
-            throw std::runtime_error("Unhandled search type.");
     }
 
-    const_search_results ret;
-    search_descend(0, dir_cond, value_cond, m_root, ret);
-    return ret;
+    throw std::runtime_error("Unhandled search type.");
 }
 
 template<typename KeyT, typename ValueT, typename Traits>
 typename rtree<KeyT, ValueT, Traits>::search_results rtree<KeyT, ValueT, Traits>::search(
     const point_type& pt, search_type st)
 {
-    search_condition_type dir_cond, value_cond;
-
     switch (st)
     {
         case search_type::overlap:
         {
-            dir_cond = [&pt](const node_store& ns) -> bool { return ns.extent.contains(pt); };
+            auto cond = [&pt](const node_store& ns) -> bool { return ns.extent.contains(pt); };
 
-            value_cond = dir_cond;
-            break;
+            search_results ret;
+            search_descend(0, cond, cond, m_root, ret);
+            return ret;
         }
         case search_type::match:
         {
-            dir_cond = [&pt](const node_store& ns) -> bool { return ns.extent.contains(pt); };
+            auto dir_cond = [&pt](const node_store& ns) -> bool { return ns.extent.contains(pt); };
 
-            value_cond = [&pt](const node_store& ns) -> bool { return ns.extent.start == pt && ns.extent.end == pt; };
+            auto value_cond = [&pt](const node_store& ns) -> bool {
+                return ns.extent.start == pt && ns.extent.end == pt;
+            };
 
-            break;
+            search_results ret;
+            search_descend(0, dir_cond, value_cond, m_root, ret);
+            return ret;
         }
-        default:
-            throw std::runtime_error("Unhandled search type.");
     }
 
-    search_results ret;
-    search_descend(0, dir_cond, value_cond, m_root, ret);
-    return ret;
+    throw std::runtime_error("Unhandled search type.");
 }
 
 template<typename KeyT, typename ValueT, typename Traits>
 typename rtree<KeyT, ValueT, Traits>::const_search_results rtree<KeyT, ValueT, Traits>::search(
     const extent_type& extent, search_type st) const
 {
-    search_condition_type dir_cond, value_cond;
-
     switch (st)
     {
         case search_type::overlap:
         {
-            dir_cond = [&extent](const node_store& ns) -> bool { return ns.extent.intersects(extent); };
+            auto cond = [&extent](const node_store& ns) -> bool { return ns.extent.intersects(extent); };
 
-            value_cond = dir_cond;
-            break;
+            const_search_results ret;
+            search_descend(0, cond, cond, m_root, ret);
+            return ret;
         }
         case search_type::match:
         {
-            dir_cond = [&extent](const node_store& ns) -> bool { return ns.extent.contains(extent); };
+            auto dir_cond = [&extent](const node_store& ns) -> bool { return ns.extent.contains(extent); };
 
-            value_cond = [&extent](const node_store& ns) -> bool { return ns.extent == extent; };
+            auto value_cond = [&extent](const node_store& ns) -> bool { return ns.extent == extent; };
 
-            break;
+            const_search_results ret;
+            search_descend(0, dir_cond, value_cond, m_root, ret);
+            return ret;
         }
-        default:
-            throw std::runtime_error("Unhandled search type.");
     }
 
-    const_search_results ret;
-    search_descend(0, dir_cond, value_cond, m_root, ret);
-    return ret;
+    throw std::runtime_error("Unhandled search type.");
 }
 
 template<typename KeyT, typename ValueT, typename Traits>
 typename rtree<KeyT, ValueT, Traits>::search_results rtree<KeyT, ValueT, Traits>::search(
     const extent_type& extent, search_type st)
 {
-    search_condition_type dir_cond, value_cond;
-
     switch (st)
     {
         case search_type::overlap:
         {
-            dir_cond = [&extent](const node_store& ns) -> bool { return ns.extent.intersects(extent); };
+            auto cond = [&extent](const node_store& ns) -> bool { return ns.extent.intersects(extent); };
 
-            value_cond = dir_cond;
-            break;
+            search_results ret;
+            search_descend(0, cond, cond, m_root, ret);
+            return ret;
         }
         case search_type::match:
         {
-            dir_cond = [&extent](const node_store& ns) -> bool { return ns.extent.contains(extent); };
+            auto dir_cond = [&extent](const node_store& ns) -> bool { return ns.extent.contains(extent); };
 
-            value_cond = [&extent](const node_store& ns) -> bool { return ns.extent == extent; };
+            auto value_cond = [&extent](const node_store& ns) -> bool { return ns.extent == extent; };
 
-            break;
+            search_results ret;
+            search_descend(0, dir_cond, value_cond, m_root, ret);
+            return ret;
         }
-        default:
-            throw std::runtime_error("Unhandled search type.");
     }
 
-    search_results ret;
-    search_descend(0, dir_cond, value_cond, m_root, ret);
-    return ret;
+    throw std::runtime_error("Unhandled search type.");
 }
 
 template<typename KeyT, typename ValueT, typename Traits>
@@ -2535,34 +2527,36 @@ void rtree<KeyT, ValueT, Traits>::descend_with_func(FuncT func) const
 }
 
 template<typename KeyT, typename ValueT, typename Traits>
-template<typename ResT>
+template<typename ResT, typename DirCondT, typename ValueCondT>
 void rtree<KeyT, ValueT, Traits>::search_descend(
-    size_t depth, const search_condition_type& dir_cond, const search_condition_type& value_cond,
-    typename ResT::node_store_type& ns, ResT& results) const
+    std::size_t depth, const DirCondT& dir_cond, const ValueCondT& value_cond, typename ResT::node_store_type& ns,
+    ResT& results) const
 {
-    switch (ns.type)
+    // Each child is tested before descending into it, to avoid a recursive
+    // call for every child.
+    auto* dir_node = ns.get_directory_node();
+    assert(dir_node);
+
+    for (auto& child : dir_node->children)
     {
-        case node_type::directory_nonleaf:
-        case node_type::directory_leaf:
+        switch (child.type)
         {
-            if (!dir_cond(ns))
-                return;
-
-            auto* dir_node = ns.get_directory_node();
-            for (auto& child : dir_node->children)
-                search_descend(depth + 1, dir_cond, value_cond, child, results);
-            break;
+            case node_type::directory_nonleaf:
+            case node_type::directory_leaf:
+            {
+                if (dir_cond(child))
+                    search_descend(depth + 1, dir_cond, value_cond, child, results);
+                break;
+            }
+            case node_type::value:
+            {
+                if (value_cond(child))
+                    results.add_node_store(&child, depth + 1);
+                break;
+            }
+            case node_type::unspecified:
+                throw std::runtime_error("unspecified node type.");
         }
-        case node_type::value:
-        {
-            if (!value_cond(ns))
-                return;
-
-            results.add_node_store(&ns, depth);
-            break;
-        }
-        case node_type::unspecified:
-            throw std::runtime_error("unspecified node type.");
     }
 }
 
