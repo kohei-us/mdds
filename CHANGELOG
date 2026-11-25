@@ -1,3 +1,22 @@
+mdds 4.0.1
+
+* rtree
+
+  * fixed several bugs in erase() that corrupted the tree when erasing
+    a value caused its parent directory node to be dissolved.  The
+    tree could end up with overfilled directory nodes, incorrect
+    parent node pointers, extents that were larger than necessary, or
+    values stored at different depths.
+
+  * fixed a bug where the parent node pointers became incorrect when
+    the root node was split after an earlier erase() call had reduced
+    the depth of the tree.
+
+  * fixed check_integrity() to no longer report a valid tree as
+    invalid.  When the root node gets split, the new root node has
+    only two child nodes.  This was reported as an error whenever the
+    minimum node size was larger than two.
+
 mdds 4.0.0
 
 * general

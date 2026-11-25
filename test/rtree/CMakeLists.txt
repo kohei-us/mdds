@@ -7,6 +7,7 @@ add_executable(rtree-test EXCLUDE_FROM_ALL
     test_copy.cpp
     test_directory_node_split.cpp
     test_erase_directories.cpp
+    test_erase_many.cpp
     test_exact_search_by_extent.cpp
     test_exact_search_by_point.cpp
     test_forced_reinsertion.cpp

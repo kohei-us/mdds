@@ -28,7 +28,7 @@ struct default_rtree_traits
     /**
      * Minimum number of child nodes that must be present in each directory
      * node.  Exception is the root node, which is allowed to have less than
-     * the minimum number of nodes, but only when it's a leaf directory node.
+     * the minimum number of nodes.
      */
     static constexpr size_t min_node_size = 40;
 
@@ -370,7 +370,9 @@ private:
     struct orphan_node_entry
     {
         node_store ns;
-        size_t depth;
+
+        /** Number of levels between this node and the leaf directory nodes. */
+        std::size_t height;
     };
 
     using orphan_node_entries_type = std::deque<orphan_node_entry>;
@@ -737,7 +739,7 @@ private:
     void insert_impl(const point_type& start, const point_type& end, value_type&& value);
     void insert_impl(const point_type& start, const point_type& end, const value_type& value);
 
-    void erase_impl(const node_store* ns, size_t depth);
+    void erase_impl(const node_store* ns);
 
     /**
      * Build and return a callable function object that you can call in order
@@ -751,7 +753,14 @@ private:
     std::string export_tree_extent_as_svg() const;
 
     void insert(node_store&& ns, std::unordered_set<size_t>* reinserted_depths);
-    void insert_dir(node_store&& ns, size_t max_depth);
+    /**
+     * Insert a directory node into the tree.
+     *
+     * @param ns Directory node to insert.
+     * @param height Number of levels between the directory node to insert and
+     *               the leaf directory nodes.
+     */
+    void insert_dir(node_store&& ns, std::size_t height);
 
     /**
      * Split an overfilled node.  The node to split is expected to have
@@ -777,7 +786,20 @@ private:
     size_t pick_optimal_distribution(dir_store_type& children) const;
 
     insertion_point find_leaf_directory_node_for_insertion(const extent_type& bb);
-    node_store* find_nonleaf_directory_node_for_insertion(const extent_type& bb, size_t max_depth);
+    /**
+     * Find a non-leaf directory node to insert a directory node into.
+     *
+     * @param bb Extent of the directory node to insert.
+     * @param height Number of levels between the directory node to find and
+     *               the leaf directory nodes.
+     */
+    node_store* find_nonleaf_directory_node_for_insertion(const extent_type& bb, std::size_t height);
+
+    /**
+     * Calculate the number of levels between the root node and the leaf
+     * directory nodes.
+     */
+    std::size_t calc_root_height() const;
 
     template<typename FuncT>
     void descend_with_func(FuncT func) const;

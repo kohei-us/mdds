@@ -20,6 +20,9 @@ int main()
         rtree_test_node_split();
         rtree_test_directory_node_split();
         rtree_test_erase_directories();
+        rtree_test_erase_all_values();
+        rtree_test_erase_all_values_bulk_loaded();
+        rtree_test_erase_and_reinsert();
         rtree_test_forced_reinsertion();
         rtree_test_move();
         rtree_test_move_custom_type();

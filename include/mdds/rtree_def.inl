@@ -683,7 +683,7 @@ bool rtree<KeyT, ValueT, Traits>::node_store::is_root() const
 template<typename KeyT, typename ValueT, typename Traits>
 bool rtree<KeyT, ValueT, Traits>::node_store::exceeds_capacity() const
 {
-    if (type != node_type::directory_leaf)
+    if (!is_directory())
         return false;
 
     return count > traits_type::max_node_size;
@@ -1386,11 +1386,14 @@ void rtree<KeyT, ValueT, Traits>::insert(node_store&& ns, std::unordered_set<siz
 }
 
 template<typename KeyT, typename ValueT, typename Traits>
-void rtree<KeyT, ValueT, Traits>::insert_dir(node_store&& ns, size_t max_depth)
+void rtree<KeyT, ValueT, Traits>::insert_dir(node_store&& ns, std::size_t height)
 {
     assert(ns.is_directory());
     extent_type ns_box = ns.extent;
-    node_store* dir_ns = find_nonleaf_directory_node_for_insertion(ns_box, max_depth);
+
+    // Find a new parent node for the node being inserted.  The parent is one
+    // level higher than the node to be inserted, hence height + 1.
+    node_store* dir_ns = find_nonleaf_directory_node_for_insertion(ns_box, height + 1);
     assert(dir_ns);
     assert(dir_ns->type == node_type::directory_nonleaf);
     directory_node* dir = static_cast<directory_node*>(dir_ns->node_ptr);
@@ -1554,17 +1557,17 @@ typename rtree<KeyT, ValueT, Traits>::search_results rtree<KeyT, ValueT, Traits>
 template<typename KeyT, typename ValueT, typename Traits>
 void rtree<KeyT, ValueT, Traits>::erase(const_iterator pos)
 {
-    erase_impl(pos.m_pos->ns, pos.m_pos->depth);
+    erase_impl(pos.m_pos->ns);
 }
 
 template<typename KeyT, typename ValueT, typename Traits>
 void rtree<KeyT, ValueT, Traits>::erase(iterator pos)
 {
-    erase_impl(pos.m_pos->ns, pos.m_pos->depth);
+    erase_impl(pos.m_pos->ns);
 }
 
 template<typename KeyT, typename ValueT, typename Traits>
-void rtree<KeyT, ValueT, Traits>::erase_impl(const node_store* ns, size_t depth)
+void rtree<KeyT, ValueT, Traits>::erase_impl(const node_store* ns)
 {
     assert(ns->type == node_type::value);
     assert(ns->parent);
@@ -1573,7 +1576,6 @@ void rtree<KeyT, ValueT, Traits>::erase_impl(const node_store* ns, size_t depth)
 
     // Move up to the parent and find its stored location.
     node_store* dir_ns = ns->parent;
-    --depth;
     assert(dir_ns->type == node_type::directory_leaf);
     bool erased = dir_ns->erase_child(ns);
     assert(erased);
@@ -1605,7 +1607,6 @@ void rtree<KeyT, ValueT, Traits>::erase_impl(const node_store* ns, size_t depth)
     // Move up one level, and remove this directory node from its parent directory node.
     node_store* child_ns = dir_ns;
     dir_ns = dir_ns->parent;
-    --depth;
     erased = dir_ns->erase_child(child_ns);
     assert(erased);
 
@@ -1613,6 +1614,9 @@ void rtree<KeyT, ValueT, Traits>::erase_impl(const node_store* ns, size_t depth)
     dir_ns->pack();
 
     orphan_node_entries_type orphan_dir_nodes;
+
+    // Number of levels between dir_ns and the leaf directory nodes.
+    std::size_t height = 1;
 
     while (!dir_ns->is_root() && dir_ns->count < traits_type::min_node_size)
     {
@@ -1624,24 +1628,27 @@ void rtree<KeyT, ValueT, Traits>::erase_impl(const node_store* ns, size_t depth)
         {
             orphan_dir_nodes.emplace_back();
             orphan_dir_nodes.back().ns.swap(dir->children.back());
-            orphan_dir_nodes.back().depth = depth + 1; // depth of the children.
+            orphan_dir_nodes.back().height = height - 1; // height of the children.
             dir->children.pop_back();
         }
 
         // Find and remove this node from its parent store.
         node_store* dir_ns_child = dir_ns;
         dir_ns = dir_ns->parent;
-        --depth;
+        ++height;
         erased = dir_ns->erase_child(dir_ns_child);
         assert(erased);
-        dir_ns->reset_parent_pointers_of_children();
+        dir_ns->reset_parent_pointers();
         dir_ns->pack();
     }
+
+    // Shrink the extents of the remaining parent nodes.
+    dir_ns->pack_upward();
 
     while (!orphan_dir_nodes.empty())
     {
         orphan_node_entry& entry = orphan_dir_nodes.back();
-        insert_dir(std::move(entry.ns), entry.depth);
+        insert_dir(std::move(entry.ns), entry.height);
         orphan_dir_nodes.pop_back();
     }
 
@@ -1847,10 +1854,8 @@ void rtree<KeyT, ValueT, Traits>::check_integrity(const integrity_check_properti
                     valid = false;
                 }
 
-                bool node_underfill_allowed = false;
-                if (ns->is_root() && ns->type == node_type::directory_leaf)
-                    // If the root directory is a leaf, it's allowed to be underfilled.
-                    node_underfill_allowed = true;
+                // The root directory is allowed to be underfilled.
+                bool node_underfill_allowed = ns->is_root();
 
                 if (!node_underfill_allowed && ns->count < traits_type::min_node_size)
                 {
@@ -2240,8 +2245,9 @@ void rtree<KeyT, ValueT, Traits>::split_node(node_store* ns)
         m_root.count = 2;
         m_root.pack();
 
+        // Both child nodes have moved.
         for (node_store& ns_child : dir_root->children)
-            ns_child.reset_parent_pointers_of_children();
+            ns_child.reset_parent_pointers();
     }
     else
     {
@@ -2459,34 +2465,39 @@ typename rtree<KeyT, ValueT, Traits>::insertion_point rtree<
 
 template<typename KeyT, typename ValueT, typename Traits>
 typename rtree<KeyT, ValueT, Traits>::node_store* rtree<
-    KeyT, ValueT, Traits>::find_nonleaf_directory_node_for_insertion(const extent_type& bb, size_t max_depth)
+    KeyT, ValueT, Traits>::find_nonleaf_directory_node_for_insertion(const extent_type& bb, std::size_t height)
 {
+    std::size_t root_height = calc_root_height();
+    assert(height <= root_height);
+
+    // Descend from the root until the node at the requested height is reached.
     node_store* dst = &m_root;
 
-    for (size_t i = 0; i <= traits_type::max_tree_depth; ++i)
+    for (std::size_t h = root_height; height < h; --h)
     {
-        assert(dst->is_directory());
-
-        if (!dst->count)
-            // This node has no children.
-            return dst;
-
         assert(dst->type == node_type::directory_nonleaf);
-
-        if (i == max_depth)
-            return dst;
-
         directory_node* dir = static_cast<directory_node*>(dst->node_ptr);
-
-        if (dir->has_leaf_directory())
-            return dst;
-
-        assert(dst->type == node_type::directory_nonleaf);
         dst = dir->get_child_with_minimal_area_enlargement(bb);
         assert(dst);
     }
 
-    throw std::runtime_error("Maximum tree depth has been reached.");
+    assert(dst->type == node_type::directory_nonleaf);
+    return dst;
+}
+
+template<typename KeyT, typename ValueT, typename Traits>
+std::size_t rtree<KeyT, ValueT, Traits>::calc_root_height() const
+{
+    std::size_t height = 0;
+
+    for (const node_store* ns = &m_root; ns->type == node_type::directory_nonleaf; ++height)
+    {
+        const directory_node* dir = static_cast<const directory_node*>(ns->node_ptr);
+        assert(!dir->children.empty());
+        ns = &dir->children.front();
+    }
+
+    return height;
 }
 
 template<typename KeyT, typename ValueT, typename Traits>
