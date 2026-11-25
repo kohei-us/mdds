@@ -12,6 +12,13 @@ mdds 4.0.1
     the root node was split after an earlier erase() call had reduced
     the depth of the tree.
 
+  * fixed insert() to choose the right directory node to insert a
+    new value into.  When comparing candidate nodes, the tie-breaking
+    criteria were also applied to nodes that were not tied.  As a
+    result, the extents of the directory nodes overlapped heavily and
+    searches were slow on a tree built by inserting values one at a
+    time.
+
   * fixed check_integrity() to no longer report a valid tree as
     invalid.  When the root node gets split, the new root node has
     only two child nodes.  This was reported as an error whenever the

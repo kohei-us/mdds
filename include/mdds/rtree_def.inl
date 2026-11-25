@@ -836,16 +836,17 @@ typename rtree<KeyT, ValueT, Traits>::node_store* rtree<
 
         if (!dst)
             pick_this = true;
-        else if (overlap < min_overlap)
+        else if (overlap != min_overlap)
             // Pick the entry with the smaller overlap cost increase.
-            pick_this = true;
-        else if (area_enlargement < min_area_enlargement)
-            // Pick the entry with the smaller area enlargment.
-            pick_this = true;
-        else if (area < min_area)
-            // Resolve ties by picking the one with on the smaller area
-            // rectangle.
-            pick_this = true;
+            pick_this = overlap < min_overlap;
+        else if (area_enlargement != min_area_enlargement)
+            // The overlap costs are equal.  Pick the entry with the smaller
+            // area enlargement.
+            pick_this = area_enlargement < min_area_enlargement;
+        else
+            // The area enlargements are also equal.  Pick the entry with
+            // the smaller area.
+            pick_this = area < min_area;
 
         if (pick_this)
         {
@@ -878,13 +879,13 @@ typename rtree<KeyT, ValueT, Traits>::node_store* rtree<
 
         if (!dst)
             pick_this = true;
-        else if (cost < min_cost)
-            // Pick the entry with the smaller area enlargment.
-            pick_this = true;
-        else if (area < min_area)
-            // Resolve ties by picking the one with on the smaller area
-            // rectangle.
-            pick_this = true;
+        else if (cost != min_cost)
+            // Pick the entry with the smaller area enlargement.
+            pick_this = cost < min_cost;
+        else
+            // The area enlargements are equal.  Pick the entry with the
+            // smaller area.
+            pick_this = area < min_area;
 
         if (pick_this)
         {

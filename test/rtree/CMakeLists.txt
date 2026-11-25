@@ -12,6 +12,7 @@ add_executable(rtree-test EXCLUDE_FROM_ALL
     test_exact_search_by_point.cpp
     test_forced_reinsertion.cpp
     test_geometry.cpp
+    test_insert_choose_subtree.cpp
     test_intersection.cpp
     test_main.cpp
     test_main.cpp
