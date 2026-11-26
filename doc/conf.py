@@ -28,8 +28,8 @@ master_doc = "index"
 project = "mdds"
 copyright = "2025, Kohei Yoshida"
 
-version = "4.0"
-release = "4.0.0"
+version = "4.1"
+release = "4.1.0"
 
 exclude_patterns = ["_build"]
 
