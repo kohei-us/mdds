@@ -567,6 +567,7 @@ typename rtree<KeyT, ValueT, Traits>::node_store rtree<KeyT, ValueT, Traits>::no
     auto func_copy_dir = [this](node_store& cloned, const directory_node* src) {
         directory_node* dir = cloned.get_directory_node();
         assert(dir);
+        assert(src->children.size() <= dir->children.capacity());
         for (const node_store& ns : src->children)
             dir->children.push_back(ns.clone());
 
@@ -1186,6 +1187,7 @@ rtree<KeyT, ValueT, Traits> rtree<KeyT, ValueT, Traits>::bulk_loader::pack()
     assert(dir);
 
     // Move the remaining nodes to the root directory node.
+    assert(m_store.size() <= dir->children.capacity());
     for (node_store& ns : m_store)
         dir->children.push_back(std::move(ns));
     m_store.clear();
@@ -1293,6 +1295,7 @@ void rtree<KeyT, ValueT, Traits>::bulk_loader::pack_level(temp_store_type& store
 
         directory_node* dir = ns.get_directory_node();
         assert(dir); // this better not be null since we know it's a directory node.
+        assert(seg.size <= dir->children.capacity());
 
         for (auto it = seg.begin; it != seg.end; ++it)
             dir->children.push_back(std::move(*it));
@@ -1419,6 +1422,7 @@ void rtree<KeyT, ValueT, Traits>::insert(node_store&& ns, std::unordered_set<siz
 
     // Insert the new value to this node.
     ns.parent = insert_pt.ns;
+    assert(dir->children.size() < dir->children.capacity());
     dir->children.push_back(std::move(ns));
     ++dir_ns->count;
 
@@ -1472,6 +1476,7 @@ void rtree<KeyT, ValueT, Traits>::insert_dir(node_store&& ns, std::size_t height
     // Insert the new directory to this node.
     ns.parent = dir_ns;
     ns.valid_pointer = false;
+    assert(dir->children.size() < dir->children.capacity());
     dir->children.push_back(std::move(ns));
     ++dir_ns->count;
     dir->children.back().reset_parent_pointers_of_children();
@@ -2283,6 +2288,8 @@ void rtree<KeyT, ValueT, Traits>::split_node(node_store* ns)
     node_g2.type = ns->type;
     directory_node* dir_sibling = static_cast<directory_node*>(node_g2.node_ptr);
 
+    assert(dist_picked.g2.size <= dir_sibling->children.capacity());
+
     for (auto it = dist_picked.g2.begin; it != dist_picked.g2.end; ++it)
     {
         assert(!it->valid_pointer);
@@ -2308,6 +2315,7 @@ void rtree<KeyT, ValueT, Traits>::split_node(node_store* ns)
         node_g1.parent = &m_root;
         node_g2.parent = &m_root;
         directory_node* dir_root = static_cast<directory_node*>(m_root.node_ptr);
+        assert(dir_root->children.size() + 2 <= dir_root->children.capacity());
         dir_root->children.emplace_back(std::move(node_g1));
         dir_root->children.emplace_back(std::move(node_g2));
         m_root.count = 2;
@@ -2325,6 +2333,7 @@ void rtree<KeyT, ValueT, Traits>::split_node(node_store* ns)
         node_store* ns_parent = ns->parent;
         assert(ns_parent->type == node_type::directory_nonleaf);
         directory_node* dir_parent = static_cast<directory_node*>(ns_parent->node_ptr);
+        assert(dir_parent->children.size() < dir_parent->children.capacity());
         dir_parent->children.emplace_back(std::move(node_g2));
         ++ns_parent->count;
         bool parent_size_changed = ns_parent->pack();
