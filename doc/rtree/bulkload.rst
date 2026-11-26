@@ -67,27 +67,26 @@ exporting its structure to an SVG file for visualization.
 There are primarily two advantages to using
 :cpp:class:`~mdds::rtree::bulk_loader` to load data.  First, unlike the normal
 insertion, bulk-loading does not trigger dynamic re-insertion nor node splits
-during insertion.  Second, a tree created from the bulk loader is typically well
-balanced than if you insert the same data through normal insertion.  That is
-because the bulk loader sorts the data with respect to their bounding rectangles
-ahead of time to partition them evenly.  The tree is then populated from the
-bottom-up.  You can visually see the effect of this when comparing the two trees
-built in our current example.
+during insertion, which makes it faster to build the tree.  Second, the bulk
+loader sorts the data with respect to their bounding rectangles ahead of time
+to partition them evenly.  The tree is then populated from the bottom-up.  As a
+result, the directory nodes of a bulk-loaded tree are evenly filled.
 
-The first one is from the tree built via normal insertion:
+You can see the effect of this when comparing the two trees built in our
+current example.  The first one is from the tree built via normal insertion:
 
 .. figure:: ../_static/images/rtree_bounds2_tree.png
    :align: center
 
-The top part of the picture looks very "busy" indicated by a darker green area
-indicative of more directory nodes overlaping with each other.  In general, the
-bounding rectangles look bigger and are more overlapped.
-
-The one below, on the other hand, is from the tree built with the same data
-set but through bulk-loading:
+The one below is from the tree built with the same data set but through
+bulk-loading:
 
 .. figure:: ../_static/images/rtree_bounds2_tree_bulkload.png
    :align: center
 
-The bounding rectangles generally look smaller and show much less overlaps than
-the previous tree - traits indicative of a more balanced R-tree structure.
+In both trees, the bounding rectangles of the directory nodes overlap very
+little.  The difference is in how the values are distributed.  In the first
+tree, the number of values in a directory node varies from two to five.  In the
+bulk-loaded tree, every directory node at the bottom level holds exactly three
+values.  With a large data set, a tree that is evenly filled tends to be faster
+to search with a rectangle.
