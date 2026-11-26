@@ -14,6 +14,9 @@ API Reference
 .. doxygenstruct:: mdds::detail::rtree::integrity_check_properties
    :members:
 
+.. doxygenenum:: mdds::rt::insertion_policy_type
+   :project: mdds
+
 .. doxygenenum:: mdds::detail::rtree::export_tree_type
    :project: mdds
 

@@ -366,6 +366,19 @@ struct ptr_to_string
     {}
 };
 
+/**
+ * Get the insertion policy specified in a traits type, or the default one
+ * if the traits type does not specify it.
+ */
+template<typename TraitsT>
+constexpr rt::insertion_policy_type get_insertion_policy()
+{
+    if constexpr (requires { TraitsT::insertion_policy; })
+        return TraitsT::insertion_policy;
+    else
+        return rt::default_traits::insertion_policy;
+}
+
 }} // namespace detail::rtree
 
 template<typename KeyT, typename ValueT, typename Traits>
@@ -817,44 +830,107 @@ bool rtree<KeyT, ValueT, Traits>::directory_node::erase(const node_store* ns)
 
 template<typename KeyT, typename ValueT, typename Traits>
 typename rtree<KeyT, ValueT, Traits>::node_store* rtree<
-    KeyT, ValueT, Traits>::directory_node::get_child_with_minimal_overlap(const extent_type& bb)
+    KeyT, ValueT, Traits>::directory_node::get_child_with_minimal_overlap_enlargement(const extent_type& bb)
 {
-    key_type min_overlap = key_type();
-    key_type min_area_enlargement = key_type();
-    key_type min_area = key_type();
+    // Calculating the overlap enlargement of one child node involves all of
+    // its sibling nodes.  Do it only for the few child nodes with the
+    // smallest area enlargements.
+    constexpr std::size_t max_candidate_size = 4;
 
-    node_store* dst = nullptr;
+    struct candidate
+    {
+        key_type area_enlargement;
+        key_type area;
+        node_store* ns;
+    };
+
+    // Sorted by the area enlargement then by the area, in ascending order.
+    // The better candidates, i.e. the ones with the smaller area enlargements,
+    // come first.
+    std::array<candidate, max_candidate_size> candidates;
+    std::size_t candidate_size = 0;
 
     for (node_store& ns : children)
     {
-        directory_node* dir = static_cast<directory_node*>(ns.node_ptr);
-        key_type overlap = dir->calc_overlap_cost(bb);
-        key_type area_enlargement = detail::rtree::calc_area_enlargement<extent_type>(ns.extent, bb);
-        key_type area = detail::rtree::calc_area<extent_type>(ns.extent);
+        candidate c;
+        c.area_enlargement = detail::rtree::calc_area_enlargement<extent_type>(ns.extent, bb);
+        c.area = detail::rtree::calc_area<extent_type>(ns.extent);
+        c.ns = &ns;
 
-        bool pick_this = false;
+        // See if this candidate is better than any of the previous candidates.
+        std::size_t pos = candidate_size;
 
-        if (!dst)
-            pick_this = true;
-        else if (overlap != min_overlap)
-            // Pick the entry with the smaller overlap cost increase.
-            pick_this = overlap < min_overlap;
-        else if (area_enlargement != min_area_enlargement)
-            // The overlap costs are equal.  Pick the entry with the smaller
-            // area enlargement.
-            pick_this = area_enlargement < min_area_enlargement;
-        else
-            // The area enlargements are also equal.  Pick the entry with
-            // the smaller area.
-            pick_this = area < min_area;
+        for (; pos > 0; --pos)
+        {
+            const candidate& other = candidates[pos - 1];
 
-        if (pick_this)
+            bool is_better = false;
+
+            if (c.area_enlargement != other.area_enlargement)
+                is_better = c.area_enlargement < other.area_enlargement;
+            else
+                is_better = c.area < other.area;
+
+            if (!is_better)
+                break;
+        }
+
+        if (pos == max_candidate_size)
+            // All candidates are better than this child node.
+            continue;
+
+        // At this point, pos stores the position of the current candidate.
+
+        if (candidate_size < max_candidate_size)
+            ++candidate_size;
+
+        // Push the inferior candidates back by one.
+        for (std::size_t i = candidate_size - 1; pos < i; --i)
+            candidates[i] = candidates[i - 1];
+
+        candidates[pos] = c; // store the current candidate at the right spot.
+    }
+
+    // Among the candidates, pick the one whose extent, when enlarged to
+    // include the new value, adds the least overlap with its sibling nodes.
+
+    key_type min_overlap = key_type();
+    node_store* dst = nullptr;
+
+    for (std::size_t i = 0; i < candidate_size; ++i)
+    {
+        const candidate& c = candidates[i];
+
+        extent_type enlarged = c.ns->extent;
+        bool is_enlarged = detail::rtree::enlarge_extent_to_fit<extent_type>(enlarged, bb);
+
+        // Calculate how much more the enlarged extent overlaps with the
+        // sibling nodes than the original extent does.
+        key_type overlap = key_type();
+
+        if (is_enlarged)
+        {
+            for (const node_store& sibling : children)
+            {
+                if (&sibling == c.ns)
+                    continue;
+
+                overlap += detail::rtree::calc_intersection<extent_type>(enlarged, sibling.extent);
+                overlap -= detail::rtree::calc_intersection<extent_type>(c.ns->extent, sibling.extent);
+            }
+        }
+
+        // The candidates are sorted, so the earlier one is picked when the
+        // overlap enlargements are equal.
+        if (!dst || overlap < min_overlap)
         {
             min_overlap = overlap;
-            min_area_enlargement = area_enlargement;
-            min_area = area;
-            dst = &ns;
+            dst = c.ns;
         }
+
+        if (!is_enlarged)
+            // This candidate adds no overlap.  No need to check the rest.
+            break;
     }
 
     return dst;
@@ -908,18 +984,6 @@ typename rtree<KeyT, ValueT, Traits>::extent_type rtree<KeyT, ValueT, Traits>::d
         box = detail::rtree::calc_extent(it, ite);
 
     return box;
-}
-
-template<typename KeyT, typename ValueT, typename Traits>
-typename rtree<KeyT, ValueT, Traits>::key_type rtree<KeyT, ValueT, Traits>::directory_node::calc_overlap_cost(
-    const extent_type& bb) const
-{
-    key_type overlap_cost = key_type();
-
-    for (const node_store& ns : children)
-        overlap_cost += detail::rtree::calc_intersection<extent_type>(ns.extent, bb);
-
-    return overlap_cost;
 }
 
 template<typename KeyT, typename ValueT, typename Traits>
@@ -2442,15 +2506,28 @@ typename rtree<KeyT, ValueT, Traits>::insertion_point rtree<
 
         directory_node* dir = static_cast<directory_node*>(ret.ns->node_ptr);
 
-        // If this non-leaf directory contains at least one leaf directory,
-        // pick the entry with minimum overlap increase.  If all of its child
-        // nodes are non-leaf directories, then pick the entry with minimum
-        // area enlargement.
+        constexpr auto insertion_policy = detail::rtree::get_insertion_policy<traits_type>();
 
-        if (dir->has_leaf_directory())
-            ret.ns = dir->get_child_with_minimal_overlap(bb);
-        else
+        static_assert(
+            insertion_policy != rt::insertion_policy_type::unspecified, "Insertion policy must be specified.");
+
+        if constexpr (insertion_policy == rt::insertion_policy_type::area_enlargement)
+        {
+            // Pick the entry with minimum area enlargement at all levels.
             ret.ns = dir->get_child_with_minimal_area_enlargement(bb);
+        }
+        else if constexpr (insertion_policy == rt::insertion_policy_type::overlap_enlargement)
+        {
+            // If this non-leaf directory contains at least one leaf
+            // directory, pick the entry with minimum overlap enlargement.
+            // If all of its child nodes are non-leaf directories, then pick
+            // the entry with minimum area enlargement.
+
+            if (dir->has_leaf_directory())
+                ret.ns = dir->get_child_with_minimal_overlap_enlargement(bb);
+            else
+                ret.ns = dir->get_child_with_minimal_area_enlargement(bb);
+        }
     }
 
     throw std::runtime_error("Maximum tree depth has been reached.");

@@ -121,6 +121,8 @@ void rtree_test_erase_all_values_bulk_loaded();
 void rtree_test_erase_and_reinsert();
 void rtree_test_forced_reinsertion();
 void rtree_test_insert_choose_subtree();
+void rtree_test_insert_policy_area_enlargement();
+void rtree_test_insert_policy_overlap_enlargement();
 void rtree_test_move();
 void rtree_test_move_custom_type();
 void rtree_test_copy();

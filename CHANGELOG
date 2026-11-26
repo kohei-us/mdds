@@ -35,6 +35,17 @@ mdds 4.1.0
     traits type is expected to derive from mdds::rt::default_traits
     and redefine the constants that need different values.
 
+  * added insertion_policy to the traits, to specify how insert()
+    chooses which leaf directory node to insert a new value into.  The
+    choices are to minimize the area enlargement of the node, which
+    is the default, or to minimize the enlargement of its overlap
+    with its sibling nodes.  A custom traits type that does not
+    define this constant uses the default.
+
+  * insert() previously chose the leaf directory node by how much the
+    new value overlapped with the values already in each node.  This
+    is no longer available.
+
 mdds 4.0.0
 
 * general

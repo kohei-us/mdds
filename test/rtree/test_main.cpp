@@ -25,6 +25,8 @@ int main()
         rtree_test_erase_and_reinsert();
         rtree_test_forced_reinsertion();
         rtree_test_insert_choose_subtree();
+        rtree_test_insert_policy_area_enlargement();
+        rtree_test_insert_policy_overlap_enlargement();
         rtree_test_move();
         rtree_test_move_custom_type();
         rtree_test_copy();

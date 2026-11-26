@@ -22,6 +22,12 @@ struct medium_trait_2d : mdds::rt::default_traits
     constexpr static std::size_t reinsertion_size = 3;
 };
 
+struct medium_overlap_policy_trait_2d : medium_trait_2d
+{
+    constexpr static mdds::rt::insertion_policy_type insertion_policy =
+        mdds::rt::insertion_policy_type::overlap_enlargement;
+};
+
 /**
  * Number of values along each side of the grid.
  */
@@ -157,6 +163,7 @@ void rtree_test_erase_all_values()
     run_erase_all_values<tiny_trait_2d>(false);
     run_erase_all_values<tiny_trait_2d_forced_reinsertion>(false);
     run_erase_all_values<medium_trait_2d>(false);
+    run_erase_all_values<medium_overlap_policy_trait_2d>(false);
     run_erase_all_values<mdds::rt::default_traits>(false);
 }
 
@@ -167,6 +174,7 @@ void rtree_test_erase_all_values_bulk_loaded()
     run_erase_all_values<tiny_trait_2d>(true);
     run_erase_all_values<tiny_trait_2d_forced_reinsertion>(true);
     run_erase_all_values<medium_trait_2d>(true);
+    run_erase_all_values<medium_overlap_policy_trait_2d>(true);
     run_erase_all_values<mdds::rt::default_traits>(true);
 }
 
@@ -177,6 +185,7 @@ void rtree_test_erase_and_reinsert()
     run_erase_and_reinsert<tiny_trait_2d>();
     run_erase_and_reinsert<tiny_trait_2d_forced_reinsertion>();
     run_erase_and_reinsert<medium_trait_2d>();
+    run_erase_and_reinsert<medium_overlap_policy_trait_2d>();
     run_erase_and_reinsert<mdds::rt::default_traits>();
 }
 

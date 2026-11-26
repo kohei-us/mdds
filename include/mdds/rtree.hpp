@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <array>
 #include <deque>
 #include <vector>
 #include <cstdlib>
@@ -17,6 +18,34 @@
 namespace mdds {
 
 namespace rt {
+
+/**
+ * Policy for choosing the leaf directory node to insert a new value into.
+ */
+enum class insertion_policy_type
+{
+    /**
+     * No policy is specified.  A tree type whose traits specify this value
+     * fails to compile.
+     */
+    unspecified,
+
+    /**
+     * Pick the leaf directory node whose extent needs the least area
+     * enlargement to include the new value.  Insertion is faster with this
+     * policy than with the other one.
+     */
+    area_enlargement,
+
+    /**
+     * Pick the leaf directory node whose extent, when enlarged to include
+     * the new value, adds the least overlap with its sibling nodes.  This is
+     * the policy used in the original R*-tree.  Insertion is slower with
+     * this policy, but the resulting tree may have less overlap between its
+     * directory nodes, which may speed up searches.
+     */
+    overlap_enlargement
+};
 
 /**
  * Default traits for rtree.  A custom traits type is expected to derive from
@@ -59,6 +88,14 @@ struct default_traits
      * than max_node_size - min_node_size + 1.
      */
     static constexpr size_t reinsertion_size = 30;
+
+    /**
+     * Policy for choosing which leaf directory node to insert a new value into.
+     * Which policy works better depends on the data and on how often the tree
+     * is modified and searched.  A custom traits type that does not define
+     * this constant uses this default policy.
+     */
+    static constexpr insertion_policy_type insertion_policy = insertion_policy_type::area_enlargement;
 };
 
 } // namespace rt
@@ -372,11 +409,10 @@ private:
 
         bool erase(const node_store* p);
 
-        node_store* get_child_with_minimal_overlap(const extent_type& bb);
+        node_store* get_child_with_minimal_overlap_enlargement(const extent_type& bb);
         node_store* get_child_with_minimal_area_enlargement(const extent_type& bb);
 
         extent_type calc_extent() const;
-        key_type calc_overlap_cost(const extent_type& bb) const;
         bool has_leaf_directory() const;
     };
 

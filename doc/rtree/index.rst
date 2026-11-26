@@ -17,6 +17,17 @@ would cause the original target directory to overflow.  Such re-insertions
 lead to more balanced tree which in turn lead to better query performance, at
 the expense of slightly more overhead at insertion time.
 
+R*-tree also differs from the original R-tree in how it chooses the leaf
+directory node to insert a new value into.  It picks the node that adds the
+least overlap with its sibling nodes, whereas the original R-tree picks the
+node that needs the least area enlargement.  Our implementation supports both,
+and uses the latter by default since it makes insertion faster.  Which one
+works better depends on your data and on how often you modify and search the
+tree.  You can switch between the two by specifying the ``insertion_policy``
+constant in your custom traits type.  Refer to
+:cpp:enum:`~mdds::rt::insertion_policy_type` for the available
+choices.
+
 Our implementation of R-tree theoretically supports any number of dimensions
 although certain functionalities, especially those related to visualization,
 are only supported for 2-dimensional instances.
