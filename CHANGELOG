@@ -59,6 +59,10 @@ mdds 4.1.0
     loading, and two nodes are now swapped without creating temporary
     nodes.
 
+  * directory nodes now store their child nodes in std::vector whose
+    capacity is reserved up front, in place of std::deque.  This
+    speeds up search, insertion and removal.
+
 mdds 4.0.0
 
 * general

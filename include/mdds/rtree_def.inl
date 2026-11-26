@@ -795,7 +795,10 @@ rtree<KeyT, ValueT, Traits>::value_node::~value_node()
 
 template<typename KeyT, typename ValueT, typename Traits>
 rtree<KeyT, ValueT, Traits>::directory_node::directory_node()
-{}
+{
+    // One extra slot for the child node that triggers a split.
+    children.reserve(traits_type::max_node_size + 1);
+}
 
 template<typename KeyT, typename ValueT, typename Traits>
 rtree<KeyT, ValueT, Traits>::directory_node::~directory_node()
@@ -810,12 +813,11 @@ bool rtree<KeyT, ValueT, Traits>::directory_node::erase(const node_store* ns)
     if (it == children.end())
         return false;
 
-    // NB: std::deque::erase invalidates all elements when the erased element
-    // is somwhere in the middle. But if the erased element is either the
-    // first or the last element, only the erased element becomes invalidated.
+    // NB: erasing any element but the last one moves the elements that come
+    // after it.
 
     std::size_t pos = std::distance(children.begin(), it);
-    bool all_valid = pos == 0 || pos == children.size() - 1;
+    bool all_valid = pos == children.size() - 1;
 
     it = children.erase(it);
 
@@ -1182,7 +1184,11 @@ rtree<KeyT, ValueT, Traits> rtree<KeyT, ValueT, Traits>::bulk_loader::pack()
 
     directory_node* dir = root.get_directory_node();
     assert(dir);
-    dir->children.swap(m_store);
+
+    // Move the remaining nodes to the root directory node.
+    for (node_store& ns : m_store)
+        dir->children.push_back(std::move(ns));
+    m_store.clear();
 
     root.count = dir->children.size();
     root.pack();
@@ -1192,7 +1198,7 @@ rtree<KeyT, ValueT, Traits> rtree<KeyT, ValueT, Traits>::bulk_loader::pack()
 }
 
 template<typename KeyT, typename ValueT, typename Traits>
-void rtree<KeyT, ValueT, Traits>::bulk_loader::pack_level(dir_store_type& store, size_t depth)
+void rtree<KeyT, ValueT, Traits>::bulk_loader::pack_level(temp_store_type& store, size_t depth)
 {
     assert(!store.empty());
 
@@ -1200,7 +1206,7 @@ void rtree<KeyT, ValueT, Traits>::bulk_loader::pack_level(dir_store_type& store,
     float n_splits_per_dim = std::ceil(std::pow(n_total_node, 1.0f / float(traits_type::dimensions)));
 
     // The first dimension will start with one segment.
-    std::vector<dir_store_segment> segments;
+    std::vector<temp_store_segment> segments;
     segments.emplace_back(store.begin(), store.end(), store.size());
 
     for (size_t dim = 0; dim < traits_type::dimensions; ++dim)
@@ -1208,9 +1214,9 @@ void rtree<KeyT, ValueT, Traits>::bulk_loader::pack_level(dir_store_type& store,
         if (segments[0].size <= traits_type::max_node_size)
             break;
 
-        std::vector<dir_store_segment> next_segments;
+        std::vector<temp_store_segment> next_segments;
 
-        for (dir_store_segment& seg : segments)
+        for (temp_store_segment& seg : segments)
         {
             assert(seg.size == size_t(std::distance(seg.begin, seg.end)));
 
@@ -1278,8 +1284,8 @@ void rtree<KeyT, ValueT, Traits>::bulk_loader::pack_level(dir_store_type& store,
     assert(!segments.empty());
 
     // Create a set of directory nodes from the current segments.
-    dir_store_type next_store;
-    for (dir_store_segment& seg : segments)
+    temp_store_type next_store;
+    for (temp_store_segment& seg : segments)
     {
         node_store ns = node_store::create_leaf_directory_node();
         if (depth > 0)
@@ -1657,9 +1663,13 @@ void rtree<KeyT, ValueT, Traits>::erase_impl(const node_store* ns)
     assert(!dir_ns->is_root());
     assert(dir_ns->count < traits_type::min_node_size);
 
-    dir_store_type orphan_value_nodes;
+    temp_store_type orphan_value_nodes;
     directory_node* dir = static_cast<directory_node*>(dir_ns->node_ptr);
-    dir->children.swap(orphan_value_nodes); // moves all the rest of the value node entries to the orphan store.
+
+    // Move all the rest of the value node entries to the orphan store.
+    for (node_store& ns_orphan : dir->children)
+        orphan_value_nodes.push_back(std::move(ns_orphan));
+    dir->children.clear();
 
     // Move up one level, and remove this directory node from its parent directory node.
     node_store* child_ns = dir_ns;

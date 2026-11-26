@@ -351,22 +351,36 @@ private:
         bool erase_child(const node_store* p);
     };
 
-    using dir_store_type = std::deque<node_store>;
+    /**
+     * Store of the child nodes of a directory node.  Its capacity is reserved
+     * up front and is expected to never grow, so that appending a child node
+     * never moves the existing ones.
+     */
+    using dir_store_type = std::vector<node_store>;
 
-    struct dir_store_segment
+    /**
+     * Store used to temporarily hold nodes when the number of nodes is not
+     * known ahead of time.
+     */
+    using temp_store_type = std::deque<node_store>;
+
+    template<typename IterT>
+    struct store_segment
     {
-        typename dir_store_type::iterator begin;
-        typename dir_store_type::iterator end;
+        IterT begin;
+        IterT end;
         size_t size;
 
-        dir_store_segment() : size(0)
+        store_segment() : size(0)
         {}
 
-        dir_store_segment(
-            typename dir_store_type::iterator _begin, typename dir_store_type::iterator _end, size_t _size)
+        store_segment(IterT _begin, IterT _end, size_t _size)
             : begin(std::move(_begin)), end(std::move(_end)), size(_size)
         {}
     };
+
+    using dir_store_segment = store_segment<typename dir_store_type::iterator>;
+    using temp_store_segment = store_segment<typename temp_store_type::iterator>;
 
     struct distribution
     {
@@ -585,7 +599,7 @@ public:
      */
     class bulk_loader
     {
-        dir_store_type m_store;
+        temp_store_type m_store;
 
     public:
         bulk_loader();
@@ -599,7 +613,7 @@ public:
         rtree pack();
 
     private:
-        void pack_level(dir_store_type& store, size_t depth);
+        void pack_level(temp_store_type& store, size_t depth);
 
         void insert_impl(const extent_type& extent, value_type&& value);
         void insert_impl(const extent_type& extent, const value_type& value);
