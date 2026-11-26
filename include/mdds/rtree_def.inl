@@ -598,7 +598,7 @@ typename rtree<KeyT, ValueT, Traits>::node_store rtree<KeyT, ValueT, Traits>::no
         }
         case node_type::unspecified:
         default:
-            assert(!"node::~node: unknown node type!");
+            throw integrity_error("Unexpected node type!");
     }
 }
 
