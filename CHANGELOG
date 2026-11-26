@@ -51,6 +51,10 @@ mdds 4.1.0
     search and single insertion are now considerably faster on large
     trees.
 
+  * fixed export_tree() to include the xmlns and viewBox attributes
+    in the SVG it generates.  Without them, a web browser did not
+    render the exported file as an image, and could not scale it.
+
 mdds 4.0.0
 
 * general

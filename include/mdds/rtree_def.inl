@@ -2245,7 +2245,8 @@ std::string rtree<KeyT, ValueT, Traits>::export_tree_extent_as_svg() const
         }
     };
 
-    os << "<svg version=\"1.2\" width=\"" << root_w << "\" height=\"" << root_h << "\">\n";
+    os << "<svg version=\"1.2\" xmlns=\"http://www.w3.org/2000/svg\" width=\"" << root_w << "\" height=\"" << root_h
+       << "\" viewBox=\"0 0 " << root_w << " " << root_h << "\">\n";
     func_descend(&m_root, 0);
     os << "</svg>";
 
