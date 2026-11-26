@@ -8,7 +8,7 @@ API Reference
 .. doxygenclass:: mdds::rtree
    :members:
 
-.. doxygenstruct:: mdds::detail::rtree::default_rtree_traits
+.. doxygenstruct:: mdds::rt::default_traits
    :members:
 
 .. doxygenstruct:: mdds::detail::rtree::integrity_check_properties

@@ -32,13 +32,14 @@ First, we need to talk about how the concrete rtree type is defined:
 
 The first and second template arguments specify the key and value types to be
 both ``int``.  This time around, however, we are specifying the third template
-argument to be a struct containing several static constant values.  These
-constant values define various traits of your R-tree, and there are some
-constraints you need to be aware of in case you need to define your own custom
-traits.  Refer to :cpp:class:`~mdds::detail::rtree::default_rtree_traits`, which
-is the default traits used when you don't specify a custom one, for the
-descriptions of the individual constants that your traits struct is expected to
-include as well as their constraints.
+argument to be a struct containing several static constant values.  The struct
+derives from :cpp:class:`~mdds::rt::default_traits`, so that any constant it
+does not define takes its default value.  These constant values define various
+traits of your R-tree, and there are some constraints you need to be aware of in
+case you need to define your own custom traits.  Refer to
+:cpp:class:`~mdds::rt::default_traits`, which is the default traits used when
+you don't specify a custom one, for the descriptions of the individual constants
+as well as their constraints.
 
 Also be aware that these constants must all be constant expressions with
 ``constexpr`` specifiers, as some of them are used within ``static_assert``

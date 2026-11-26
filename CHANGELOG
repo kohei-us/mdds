@@ -28,6 +28,13 @@ mdds 4.1.0
     conditions, and tests each child node before descending into it.
     This speeds up all searches.
 
+  * moved the default traits type from
+    mdds::detail::rtree::default_rtree_traits to
+    mdds::rt::default_traits, to make it an official part of the API.
+    The previous name is still available as an alias.  A custom
+    traits type is expected to derive from mdds::rt::default_traits
+    and redefine the constants that need different values.
+
 mdds 4.0.0
 
 * general

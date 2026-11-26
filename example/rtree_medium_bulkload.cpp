@@ -11,7 +11,7 @@
 
 //!code-start: tree-type
 // Make the node capacity intentionally small.
-struct tiny_traits_2d
+struct tiny_traits_2d : mdds::rt::default_traits
 {
     constexpr static size_t dimensions = 2;
     constexpr static size_t min_node_size = 2;

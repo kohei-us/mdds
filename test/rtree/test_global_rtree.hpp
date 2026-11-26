@@ -10,8 +10,12 @@
 #define MDDS_RTREE_DEBUG 1
 #include <mdds/rtree.hpp>
 #include <fstream>
+#include <type_traits>
 
-struct tiny_trait_1d
+// The previous name of the default traits type must remain available.
+static_assert(std::is_same_v<mdds::detail::rtree::default_rtree_traits, mdds::rt::default_traits>);
+
+struct tiny_trait_1d : mdds::rt::default_traits
 {
     constexpr static size_t dimensions = 1;
     constexpr static size_t min_node_size = 2;
@@ -22,7 +26,7 @@ struct tiny_trait_1d
     constexpr static size_t reinsertion_size = 2;
 };
 
-struct tiny_trait_2d
+struct tiny_trait_2d : mdds::rt::default_traits
 {
     constexpr static size_t dimensions = 2;
     constexpr static size_t min_node_size = 2;
@@ -33,7 +37,7 @@ struct tiny_trait_2d
     constexpr static size_t reinsertion_size = 2;
 };
 
-struct tiny_trait_2d_forced_reinsertion
+struct tiny_trait_2d_forced_reinsertion : mdds::rt::default_traits
 {
     constexpr static size_t dimensions = 2;
     constexpr static size_t min_node_size = 2;

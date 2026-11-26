@@ -11,7 +11,7 @@ using mdds::rtree;
 
 namespace {
 
-struct medium_trait_2d
+struct medium_trait_2d : mdds::rt::default_traits
 {
     constexpr static std::size_t dimensions = 2;
     constexpr static std::size_t min_node_size = 4;
@@ -157,7 +157,7 @@ void rtree_test_erase_all_values()
     run_erase_all_values<tiny_trait_2d>(false);
     run_erase_all_values<tiny_trait_2d_forced_reinsertion>(false);
     run_erase_all_values<medium_trait_2d>(false);
-    run_erase_all_values<mdds::detail::rtree::default_rtree_traits>(false);
+    run_erase_all_values<mdds::rt::default_traits>(false);
 }
 
 void rtree_test_erase_all_values_bulk_loaded()
@@ -167,7 +167,7 @@ void rtree_test_erase_all_values_bulk_loaded()
     run_erase_all_values<tiny_trait_2d>(true);
     run_erase_all_values<tiny_trait_2d_forced_reinsertion>(true);
     run_erase_all_values<medium_trait_2d>(true);
-    run_erase_all_values<mdds::detail::rtree::default_rtree_traits>(true);
+    run_erase_all_values<mdds::rt::default_traits>(true);
 }
 
 void rtree_test_erase_and_reinsert()
@@ -177,7 +177,7 @@ void rtree_test_erase_and_reinsert()
     run_erase_and_reinsert<tiny_trait_2d>();
     run_erase_and_reinsert<tiny_trait_2d_forced_reinsertion>();
     run_erase_and_reinsert<medium_trait_2d>();
-    run_erase_and_reinsert<mdds::detail::rtree::default_rtree_traits>();
+    run_erase_and_reinsert<mdds::rt::default_traits>();
 }
 
 /* vim:set shiftwidth=4 softtabstop=4 expandtab: */

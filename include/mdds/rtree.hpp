@@ -16,9 +16,13 @@
 
 namespace mdds {
 
-namespace detail { namespace rtree {
+namespace rt {
 
-struct default_rtree_traits
+/**
+ * Default traits for rtree.  A custom traits type is expected to derive from
+ * this type and redefine the constants that need different values.
+ */
+struct default_traits
 {
     /**
      * Number of dimensions in bounding rectangles.
@@ -56,6 +60,15 @@ struct default_rtree_traits
      */
     static constexpr size_t reinsertion_size = 30;
 };
+
+} // namespace rt
+
+namespace detail { namespace rtree {
+
+/**
+ * Previous name of the default traits type, kept for backward compatibility.
+ */
+using default_rtree_traits = rt::default_traits;
 
 struct integrity_check_properties
 {
@@ -128,7 +141,7 @@ struct ptr_to_string;
 
 }} // namespace detail::rtree
 
-template<typename KeyT, typename ValueT, typename Traits = detail::rtree::default_rtree_traits>
+template<typename KeyT, typename ValueT, typename Traits = rt::default_traits>
 class rtree
 {
     using traits_type = Traits;
