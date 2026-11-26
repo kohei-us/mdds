@@ -48,7 +48,7 @@ declarations, and even those that are currently not used within
 
 The only part of the custom traits we need to highlight in our current example
 is that we are setting the directory node size to 2 to 5 instead of the default
-size of 40 to 100, to trigger more node splits and make the tree artificially
+size of 6 to 16, to trigger more node splits and make the tree artificially
 deeper.
 
 Let's move on to the next part of the code:

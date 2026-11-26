@@ -46,6 +46,11 @@ mdds 4.1.0
     new value overlapped with the values already in each node.  This
     is no longer available.
 
+  * changed the default node sizes in mdds::rt::default_traits from
+    40-100 to 6-16, and the reinsertion size from 30 to 5.  Point
+    search and single insertion are now considerably faster on large
+    trees.
+
 mdds 4.0.0
 
 * general

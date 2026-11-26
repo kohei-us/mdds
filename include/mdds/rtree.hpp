@@ -63,13 +63,13 @@ struct default_traits
      * node.  Exception is the root node, which is allowed to have less than
      * the minimum number of nodes.
      */
-    static constexpr size_t min_node_size = 40;
+    static constexpr size_t min_node_size = 6;
 
     /**
      * Maximum number of child nodes that each directory node is allowed to
      * have.  There are no exceptions to this rule.
      */
-    static constexpr size_t max_node_size = 100;
+    static constexpr size_t max_node_size = 16;
 
     /**
      * Maximum depth a tree is allowed to have.
@@ -87,7 +87,7 @@ struct default_traits
      * should be roughly 30% of max_node_size + 1, and should not be greater
      * than max_node_size - min_node_size + 1.
      */
-    static constexpr size_t reinsertion_size = 30;
+    static constexpr size_t reinsertion_size = 5;
 
     /**
      * Policy for choosing which leaf directory node to insert a new value into.
