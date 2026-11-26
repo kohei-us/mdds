@@ -14,8 +14,9 @@ to visually inspect the tree structure to see how well balanced it is (or not).
 We will be using the following set of 2-dimensional rectangles as the bounding
 rectangles for input values.
 
-.. figure:: ../_static/images/rtree_bounds_src.png
+.. figure:: ../_static/images/rtree_bounds_src.svg
    :align: center
+   :width: 500px
 
 For input values, we'll simply use linearly increasing series of integer values,
 but the values themselves are not the focus of this section, so we'll not focus
@@ -84,8 +85,9 @@ then be saved to a file on disk:
 When you open the exported SVG file named **bounds.svg** in a SVG viewer,
 you'll see something similar to this:
 
-.. figure:: ../_static/images/rtree_bounds_tree.png
+.. figure:: ../_static/images/rtree_bounds_tree.svg
    :align: center
+   :width: 500px
 
 which depicts not only the bounding rectangles of the inserted values
 (the red rectangles), but also the bounding rectangles of the directory

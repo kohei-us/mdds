@@ -44,14 +44,14 @@ EXTRA_DIST = \
 	doc/_static/images/mtv-clone-stateful-per-block.svg.license \
 	doc/_static/images/mtv_collection_sheet.png \
 	doc/_static/images/mtv_collection_sheet.png.license \
-	doc/_static/images/rtree_bounds2_tree.png \
-	doc/_static/images/rtree_bounds2_tree.png.license \
-	doc/_static/images/rtree_bounds2_tree_bulkload.png \
-	doc/_static/images/rtree_bounds2_tree_bulkload.png.license \
-	doc/_static/images/rtree_bounds_src.png \
-	doc/_static/images/rtree_bounds_src.png.license \
-	doc/_static/images/rtree_bounds_tree.png \
-	doc/_static/images/rtree_bounds_tree.png.license \
+	doc/_static/images/rtree_bounds2_tree.svg \
+	doc/_static/images/rtree_bounds2_tree.svg.license \
+	doc/_static/images/rtree_bounds2_tree_bulkload.svg \
+	doc/_static/images/rtree_bounds2_tree_bulkload.svg.license \
+	doc/_static/images/rtree_bounds_src.svg \
+	doc/_static/images/rtree_bounds_src.svg.license \
+	doc/_static/images/rtree_bounds_tree.svg \
+	doc/_static/images/rtree_bounds_tree.svg.license \
 	doc/api.rst \
 	doc/conf.py \
 	doc/doxygen.conf \

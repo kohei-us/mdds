@@ -75,14 +75,16 @@ result, the directory nodes of a bulk-loaded tree are evenly filled.
 You can see the effect of this when comparing the two trees built in our
 current example.  The first one is from the tree built via normal insertion:
 
-.. figure:: ../_static/images/rtree_bounds2_tree.png
+.. figure:: ../_static/images/rtree_bounds2_tree.svg
    :align: center
+   :width: 500px
 
 The one below is from the tree built with the same data set but through
 bulk-loading:
 
-.. figure:: ../_static/images/rtree_bounds2_tree_bulkload.png
+.. figure:: ../_static/images/rtree_bounds2_tree_bulkload.svg
    :align: center
+   :width: 500px
 
 In both trees, the bounding rectangles of the directory nodes overlap very
 little.  The difference is in how the values are distributed.  In the first
