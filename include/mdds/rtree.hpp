@@ -322,6 +322,16 @@ private:
         void swap(node_store& other);
 
         /**
+         * Swap two nodes without creating a temporary node.  Standard
+         * algorithms such as std::sort use this function in place of
+         * std::swap.
+         */
+        friend void swap(node_store& a, node_store& b)
+        {
+            a.swap(b);
+        }
+
+        /**
          * Have all its child nodes update their parent pointers if the memory
          * location of this node has been invalidated.  Run the tree
          * recursively until no more invalid pointers have been found.

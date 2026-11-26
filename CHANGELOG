@@ -55,6 +55,10 @@ mdds 4.1.0
     in the SVG it generates.  Without them, a web browser did not
     render the exported file as an image, and could not scale it.
 
+  * bulk loading is now faster.  The nodes get sorted during bulk
+    loading, and two nodes are now swapped without creating temporary
+    nodes.
+
 mdds 4.0.0
 
 * general
