@@ -12,6 +12,7 @@ headers_HEADERS = \
 	flat_segment_tree.hpp \
 	flat_segment_tree_itr.hpp \
 	global.hpp \
+	leaf_node_pool.hpp \
 	multi_type_matrix_def.inl \
 	multi_type_matrix.hpp \
 	multi_type_vector.hpp \
