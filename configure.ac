@@ -142,6 +142,13 @@ AS_IF([test "$enable_docs" = yes],
 )
 AM_CONDITIONAL([BUILD_DOCS], [test "$enable_docs" = yes])
 
+# The flat_segment_tree benchmark needs malloc_usable_size(), which limits it
+# to Linux.
+AC_CHECK_DECL([malloc_usable_size],
+    [have_malloc_usable_size=yes], [have_malloc_usable_size=no],
+    [[#include <malloc.h>]])
+AM_CONDITIONAL([BUILD_FST_PERF], [test "$have_malloc_usable_size" = yes])
+
 AC_ARG_ENABLE([werror],
 	[AS_HELP_STRING([--enable-werror], [Treat all warnings as errors, useful for development])],
 	[enable_werror="$enableval"],
@@ -170,6 +177,7 @@ test/Makefile
 test/gdb/Makefile
 test/gdb/src/Makefile
 test/flat_segment_tree/Makefile
+test/flat_segment_tree/perf/Makefile
 test/include/Makefile
 test/multi_type_matrix/Makefile
 test/multi_type_vector/Makefile

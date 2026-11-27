@@ -13,3 +13,5 @@ add_test(flat-segment-tree-test-main flat-segment-tree-test-main)
 add_dependencies(check
     flat-segment-tree-test-main
 )
+
+add_subdirectory(perf)
