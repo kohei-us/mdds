@@ -888,8 +888,8 @@ typename rtree<KeyT, ValueT, Traits>::node_store* rtree<
             ++candidate_size;
 
         // Push the inferior candidates back by one.
-        for (std::size_t i = candidate_size - 1; pos < i; --i)
-            candidates[i] = candidates[i - 1];
+        std::copy_backward(
+            candidates.begin() + pos, candidates.begin() + candidate_size - 1, candidates.begin() + candidate_size);
 
         candidates[pos] = c; // store the current candidate at the right spot.
     }
