@@ -295,7 +295,7 @@ public:
      */
     std::pair<const_iterator, bool> insert_front(key_type start_key, key_type end_key, value_type val)
     {
-        return insert_segment_impl(std::move(start_key), std::move(end_key), std::move(val), true);
+        return insert_segment_impl<true>(std::move(start_key), std::move(end_key), std::move(val));
     }
 
     /**
@@ -315,7 +315,7 @@ public:
      */
     std::pair<const_iterator, bool> insert_back(key_type start_key, key_type end_key, value_type val)
     {
-        return insert_segment_impl(std::move(start_key), std::move(end_key), std::move(val), false);
+        return insert_segment_impl<false>(std::move(start_key), std::move(end_key), std::move(val));
     }
 
     /**
@@ -715,8 +715,8 @@ private:
         m_valid_tree = false;
     }
 
-    ::std::pair<const_iterator, bool> insert_segment_impl(
-        key_type start_key, key_type end_key, value_type val, bool forward);
+    template<bool Forward>
+    ::std::pair<const_iterator, bool> insert_segment_impl(key_type start_key, key_type end_key, value_type val);
 
     ::std::pair<const_iterator, bool> insert_to_pos(
         node* start_pos, key_type start_key, key_type end_key, value_type val);

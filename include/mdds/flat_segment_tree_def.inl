@@ -174,10 +174,11 @@ void flat_segment_tree<Key, Value>::clear()
 }
 
 template<typename Key, typename Value>
-::std::pair<typename flat_segment_tree<Key, Value>::const_iterator, bool> flat_segment_tree<
-    Key, Value>::insert_segment_impl(key_type start_key, key_type end_key, value_type val, bool forward)
+template<bool Forward>
+auto flat_segment_tree<Key, Value>::insert_segment_impl(key_type start_key, key_type end_key, value_type val)
+    -> std::pair<const_iterator, bool>
 {
-    typedef std::pair<typename flat_segment_tree<Key, Value>::const_iterator, bool> ret_type;
+    using ret_type = std::pair<const_iterator, bool>;
 
     if (!adjust_segment_range(start_key, end_key))
         return ret_type(const_iterator(this, true), false);
@@ -186,7 +187,7 @@ template<typename Key, typename Value>
     // start value.
 
     node* start_pos = nullptr;
-    if (forward)
+    if constexpr (Forward)
     {
         const node* p = get_insertion_pos_leaf(start_key, m_left_leaf);
         start_pos = const_cast<node*>(p);
