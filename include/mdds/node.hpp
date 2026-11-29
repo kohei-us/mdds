@@ -9,6 +9,7 @@
 #include <iostream>
 #include <vector>
 #include <cassert>
+#include <concepts>
 #include <sstream>
 
 #include <boost/intrusive_ptr.hpp>
@@ -27,8 +28,6 @@ struct node_base
     bool is_leaf;
 
     node_base(bool _is_leaf) noexcept : parent(nullptr), is_leaf(_is_leaf)
-    {}
-    node_base(const node_base& r) noexcept : parent(nullptr), is_leaf(r.is_leaf)
     {}
 };
 
@@ -64,7 +63,7 @@ public:
      * When copying nonleaf_node, only the stored values should be copied.
      * Connections to the parent, left and right nodes must not be copied.
      */
-    nonleaf_node(const nonleaf_node& r) : node_base(r), value_nonleaf(r.value_nonleaf), low(r.low), high(r.high)
+    nonleaf_node(const nonleaf_node& r) : node_base(false), value_nonleaf(r.value_nonleaf), low(r.low), high(r.high)
     {}
 
     /**
@@ -141,7 +140,7 @@ public:
      * When copying node, only the stored values should be copied.
      * Connections to the parent, left and right nodes must not be copied.
      */
-    node(const node& r) : node_base(r), key(r.key)
+    node(const node& r) : node_base(true), key(r.key)
     {
 #ifdef MDDS_DEBUG_NODE_BASE
         ++node_instance_count;
@@ -196,6 +195,36 @@ inline void intrusive_ptr_release(node<KeyT, ValueT>* p)
         delete p;
 }
 
+/**
+ * Represents a leaf node in a segment-tree like structure.  Unlike node, it
+ * carries no reference count, and it points to its sibling nodes with plain
+ * pointers.  The tree takes its leaf nodes from a pool, which owns them.
+ */
+template<typename KeyT, typename ValueT>
+struct leaf_node : node_base
+{
+    using key_type = KeyT;
+    using leaf_value_type = ValueT;
+    using node_ptr = leaf_node*;
+
+    leaf_value_type value_leaf;
+
+    key_type key = {};
+
+    leaf_node* prev = nullptr; /// previous sibling leaf node.
+    leaf_node* next = nullptr; /// next sibling leaf node.
+
+    leaf_node() : node_base(true)
+    {}
+
+    std::string to_string() const
+    {
+        std::ostringstream os;
+        os << "[" << key << "]";
+        return os.str();
+    }
+};
+
 template<typename NodePtrT>
 void link_nodes(NodePtrT& left, NodePtrT& right)
 {
@@ -227,7 +256,12 @@ public:
         while (true)
         {
             leaf_node_ptr node2 = node1->next;
-            nonleaf_node* parent_node = make_parent_node(node1.get(), node2.get());
+
+            // The node pointer is either a plain pointer or a smart pointer.
+            leaf_node* p1 = &*node1;
+            leaf_node* p2 = node2 ? &*node2 : nullptr;
+
+            nonleaf_node* parent_node = make_parent_node(p1, p2);
             node_list.push_back(parent_node);
 
             if (!node2 || !node2->next)
@@ -372,14 +406,21 @@ void disconnect_leaf_nodes(node<KeyT, ValueT>* left_node, node<KeyT, ValueT>* ri
     disconnect_all_nodes(right_node);
 }
 
-template<typename SizeT, typename KeyT, typename ValueT>
-SizeT count_leaf_nodes(const node<KeyT, ValueT>* left_end, const node<KeyT, ValueT>* right_end) noexcept(
-    noexcept(++std::declval<SizeT&>()))
+/**
+ * Count the leaf nodes from left_end to right_end, both included.
+ *
+ * @note The caller must ensure that right_end can be reached from left_end by
+ *       following the next pointers.
+ */
+template<std::integral SizeT, typename NodeT>
+SizeT count_leaf_nodes(const NodeT* left_end, const NodeT* right_end) noexcept
 {
     SizeT leaf_count = 1;
     const auto* p = left_end;
     const auto* p_end = right_end;
-    for (; p != p_end; p = p->next.get(), ++leaf_count)
+
+    // The next pointer is either a plain pointer or a smart pointer.
+    for (; p != p_end; p = &*p->next, ++leaf_count)
         ;
 
     return leaf_count;

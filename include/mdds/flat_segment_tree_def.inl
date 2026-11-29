@@ -16,7 +16,7 @@ typename flat_segment_tree<Key, Value>::const_segment_iterator flat_segment_tree
     if (is_end_pos() || !pos || !pos->next)
         return parent->end_segment();
 
-    return const_segment_iterator(pos, pos->next.get());
+    return const_segment_iterator(pos, pos->next);
 }
 
 template<typename Key, typename Value>
@@ -29,26 +29,26 @@ template<typename Key, typename Value>
 typename flat_segment_tree<Key, Value>::const_segment_iterator flat_segment_tree<
     Key, Value>::const_segment_range_type::begin() const
 {
-    return const_segment_iterator(m_left_leaf.get(), m_left_leaf->next.get());
+    return const_segment_iterator(m_left_leaf, m_left_leaf->next);
 }
 
 template<typename Key, typename Value>
 typename flat_segment_tree<Key, Value>::const_segment_iterator flat_segment_tree<
     Key, Value>::const_segment_range_type::end() const
 {
-    return const_segment_iterator(m_right_leaf.get(), nullptr);
+    return const_segment_iterator(m_right_leaf, nullptr);
 }
 
 template<typename Key, typename Value>
 typename flat_segment_tree<Key, Value>::const_segment_iterator flat_segment_tree<Key, Value>::begin_segment() const
 {
-    return const_segment_iterator(m_left_leaf.get(), m_left_leaf->next.get());
+    return const_segment_iterator(m_left_leaf, m_left_leaf->next);
 }
 
 template<typename Key, typename Value>
 typename flat_segment_tree<Key, Value>::const_segment_iterator flat_segment_tree<Key, Value>::end_segment() const
 {
-    return const_segment_iterator(m_right_leaf.get(), nullptr);
+    return const_segment_iterator(m_right_leaf, nullptr);
 }
 
 template<typename Key, typename Value>
@@ -59,45 +59,41 @@ typename flat_segment_tree<Key, Value>::const_segment_range_type flat_segment_tr
 
 template<typename Key, typename Value>
 flat_segment_tree<Key, Value>::flat_segment_tree(key_type min_val, key_type max_val, value_type init_val)
-    : m_root_node(nullptr), m_left_leaf(new node), m_right_leaf(new node), m_init_val(std::move(init_val)),
+    : m_root_node(nullptr), m_left_leaf(nullptr), m_right_leaf(nullptr), m_init_val(std::move(init_val)),
       m_valid_tree(false)
 {
     // we need to create two end nodes during initialization.
-    m_left_leaf->key = std::move(min_val);
-    m_left_leaf->value_leaf.value = m_init_val; // copy
-    m_left_leaf->next = m_right_leaf;
-
-    m_right_leaf->key = std::move(max_val);
-    m_right_leaf->prev = m_left_leaf;
+    m_left_leaf = create_leaf_node(std::move(min_val), m_init_val);
 
     // We don't ever use the value of the right leaf node, but we need the
     // value to be always the same, to make it easier to check for
     // equality.
-    m_right_leaf->value_leaf.value = value_type{};
+    m_right_leaf = create_leaf_node(std::move(max_val), value_type{});
+
+    st::detail::link_nodes(m_left_leaf, m_right_leaf);
 }
 
 template<typename Key, typename Value>
 flat_segment_tree<Key, Value>::flat_segment_tree(const flat_segment_tree& r)
-    : m_root_node(nullptr), m_left_leaf(new node(*r.m_left_leaf)), m_right_leaf(), m_init_val(r.m_init_val),
+    : m_root_node(nullptr), m_left_leaf(nullptr), m_right_leaf(nullptr), m_init_val(r.m_init_val),
       m_valid_tree(false) // tree is invalid because we only copy the leaf nodes.
 {
     // Copy all the leaf nodes from the original instance.
-    node* src_node = r.m_left_leaf.get();
-    node_ptr dest_node = m_left_leaf;
+    const node* src_node = r.m_left_leaf;
+    m_left_leaf = create_leaf_node(src_node->key, src_node->value_leaf.value);
+    node* dest_node = m_left_leaf;
+
     while (true)
     {
-        dest_node->next.reset(new node(*src_node->next));
-
         // Move on to the next source node.
-        src_node = src_node->next.get();
+        src_node = src_node->next;
 
-        // Move on to the next destination node, and have the next node point
-        // back to the previous node.
-        node_ptr old_node = dest_node;
-        dest_node = dest_node->next;
-        dest_node->prev = std::move(old_node);
+        // Copy it to a new node, and link the new node with the previous one.
+        node* new_node = create_leaf_node(src_node->key, src_node->value_leaf.value);
+        st::detail::link_nodes(dest_node, new_node);
+        dest_node = new_node;
 
-        if (src_node == r.m_right_leaf.get())
+        if (src_node == r.m_right_leaf)
         {
             // Reached the right most leaf node.  We can stop here.
             m_right_leaf = dest_node;
@@ -109,18 +105,20 @@ flat_segment_tree<Key, Value>::flat_segment_tree(const flat_segment_tree& r)
 template<typename Key, typename Value>
 flat_segment_tree<Key, Value>::flat_segment_tree(flat_segment_tree&& other) noexcept(nothrow_move_constructible_v)
     : m_nonleaf_node_pool(std::move(other.m_nonleaf_node_pool)), m_root_node(other.m_root_node),
-      m_left_leaf(std::move(other.m_left_leaf)), m_right_leaf(std::move(other.m_right_leaf)),
-      m_init_val(std::move(other.m_init_val)), m_valid_tree(other.m_valid_tree)
+      m_left_leaf(other.m_left_leaf), m_right_leaf(other.m_right_leaf), m_init_val(std::move(other.m_init_val)),
+      m_valid_tree(other.m_valid_tree)
 {
+    // This instance takes over the leaf nodes of the other instance.
+    m_leaf_pool.swap(other.m_leaf_pool);
+
     other.m_root_node = nullptr;
+    other.m_left_leaf = nullptr;
+    other.m_right_leaf = nullptr;
     other.m_valid_tree = false;
 }
 
 template<typename Key, typename Value>
-flat_segment_tree<Key, Value>::~flat_segment_tree()
-{
-    destroy();
-}
+flat_segment_tree<Key, Value>::~flat_segment_tree() = default;
 
 template<typename Key, typename Value>
 flat_segment_tree<Key, Value>& flat_segment_tree<Key, Value>::operator=(const flat_segment_tree& other)
@@ -144,8 +142,9 @@ void flat_segment_tree<Key, Value>::swap(flat_segment_tree& other) noexcept(noth
 {
     m_nonleaf_node_pool.swap(other.m_nonleaf_node_pool);
     std::swap(m_root_node, other.m_root_node);
-    m_left_leaf.swap(other.m_left_leaf);
-    m_right_leaf.swap(other.m_right_leaf);
+    m_leaf_pool.swap(other.m_leaf_pool);
+    std::swap(m_left_leaf, other.m_left_leaf);
+    std::swap(m_right_leaf, other.m_right_leaf);
     std::swap(m_init_val, other.m_init_val);
     std::swap(m_valid_tree, other.m_valid_tree);
 }
@@ -153,15 +152,23 @@ void flat_segment_tree<Key, Value>::swap(flat_segment_tree& other) noexcept(noth
 template<typename Key, typename Value>
 void flat_segment_tree<Key, Value>::clear()
 {
-    // the border nodes should not be destroyed--add a ref to keep them alive
-    node_ptr left(m_left_leaf);
-    node_ptr right(m_right_leaf);
+    // Return the nodes between the two end nodes to the pool.
+    node* cur_node = m_left_leaf->next;
+    while (cur_node != m_right_leaf)
+    {
+        node* next_node = cur_node->next;
+        m_leaf_pool.destroy(cur_node);
+        cur_node = next_node;
+    }
 
     // destroy the tree
-    destroy();
+    m_nonleaf_node_pool.clear();
+    m_root_node = nullptr;
+    m_left_leaf->parent = nullptr;
+    m_right_leaf->parent = nullptr;
 
     // and construct the default tree
-    st::detail::link_nodes<node_ptr>(m_left_leaf, m_right_leaf);
+    st::detail::link_nodes(m_left_leaf, m_right_leaf);
     m_left_leaf->value_leaf.value = m_init_val;
     m_valid_tree = false;
 }
@@ -178,46 +185,47 @@ template<typename Key, typename Value>
     // Find the node with value that either equals or is greater than the
     // start value.
 
-    node_ptr start_pos;
+    node* start_pos = nullptr;
     if (forward)
     {
-        const node* p = get_insertion_pos_leaf(start_key, m_left_leaf.get());
-        start_pos.reset(const_cast<node*>(p));
+        const node* p = get_insertion_pos_leaf(start_key, m_left_leaf);
+        start_pos = const_cast<node*>(p);
     }
     else
     {
-        const node* p = get_insertion_pos_leaf_reverse(start_key, m_right_leaf.get());
+        const node* p = get_insertion_pos_leaf_reverse(start_key, m_right_leaf);
         if (p)
             start_pos = p->next;
         else
             start_pos = m_left_leaf;
     }
-    if (!start_pos)
-    {
-        // Insertion position not found.  Bail out.
-        assert(!"Insertion position not found.  Bail out");
-        return ret_type(const_iterator(this, true), false);
-    }
 
-    return insert_to_pos(std::move(start_pos), std::move(start_key), std::move(end_key), std::move(val));
+    // The start key is within the range of the tree at this point, so the
+    // search always finds a position.
+    assert(start_pos);
+
+    return insert_to_pos(start_pos, std::move(start_key), std::move(end_key), std::move(val));
 }
 
 template<typename Key, typename Value>
 ::std::pair<typename flat_segment_tree<Key, Value>::const_iterator, bool> flat_segment_tree<Key, Value>::insert_to_pos(
-    node_ptr start_pos, key_type start_key, key_type end_key, value_type val)
+    node* start_pos, key_type start_key, key_type end_key, value_type val)
 {
-    node_ptr end_pos;
-    {
-        const node* p = get_insertion_pos_leaf(end_key, start_pos.get());
-        end_pos.reset(const_cast<node*>(p));
-    }
-    if (!end_pos)
-        end_pos = m_right_leaf;
+    // The callers have limited the end key to the key of the right end node,
+    // so the search below always finds a node.
+    assert(end_key <= m_right_leaf->key);
 
-    node_ptr new_start_node;
+    // Find the end node, which is the first node from the start position
+    // whose key is equal to or greater than the end key.
+    const node* p = get_insertion_pos_leaf(end_key, start_pos);
+    node* end_pos = const_cast<node*>(p);
+
+    node* new_start_node = nullptr;
     value_type old_value;
 
-    // Set the start node.
+    // Set the new start node, which is the node that the new segment starts at.
+    // Also save the old value at the start key, which will be re-used for the
+    // additional new segment that follows the one being inserted, if needed.
 
     bool changed = false;
 
@@ -236,7 +244,7 @@ template<typename Key, typename Value>
             // Update the value of the existing node.
             old_value = start_pos->value_leaf.value;
             start_pos->value_leaf.value = val;
-            new_start_node = std::move(start_pos);
+            new_start_node = start_pos;
 
             changed = (old_value != val);
         }
@@ -250,39 +258,40 @@ template<typename Key, typename Value>
     else
     {
         // Insert a new node before the insertion position node.
-        node_ptr new_node(new node);
-        new_node->key = std::move(start_key);
-        new_node->value_leaf.value = val;
+        node* new_node = create_leaf_node(std::move(start_key), val);
         new_start_node = new_node;
 
-        node_ptr left_node = start_pos->prev;
+        node* left_node = start_pos->prev;
         old_value = left_node->value_leaf.value;
 
         // Link to the left node.
-        st::detail::link_nodes<node_ptr>(left_node, new_node);
+        st::detail::link_nodes(left_node, new_node);
 
         // Link to the right node.
-        st::detail::link_nodes<node_ptr>(new_node, start_pos);
+        st::detail::link_nodes(new_node, start_pos);
         changed = true;
     }
 
-    node_ptr cur_node = new_start_node->next;
+    // Remove the nodes between the new start node and the end node, then
+    // link the two.
+    node* cur_node = new_start_node->next;
     while (cur_node != end_pos)
     {
-        // Disconnect the link between the current node and the previous node.
-        cur_node->prev->next.reset();
-        cur_node->prev.reset();
         old_value = cur_node->value_leaf.value;
 
-        cur_node = cur_node->next;
+        node* next_node = cur_node->next;
+        m_leaf_pool.destroy(cur_node);
+        cur_node = next_node;
         changed = true;
     }
+
+    st::detail::link_nodes(new_start_node, end_pos);
 
     // Set the end node.
 
     if (end_pos->key == end_key)
     {
-        // The new segment ends exactly at the end node position.
+        // The inserted segment ends exactly at the key of an existing node.
 
         if (end_pos->next && end_pos->value_leaf.value == val)
         {
@@ -291,44 +300,28 @@ template<typename Key, typename Value>
             new_start_node->next = end_pos->next;
             if (end_pos->next)
                 end_pos->next->prev = new_start_node;
-            disconnect_all_nodes(end_pos.get());
-            changed = true;
-        }
-        else if (new_start_node->next != end_pos)
-        {
-            // Just link the new segment to this node.
-            new_start_node->next = end_pos;
-            end_pos->prev = new_start_node;
+            m_leaf_pool.destroy(end_pos);
             changed = true;
         }
     }
-    else if (old_value == val)
+    else if (!(old_value == val))
     {
-        if (new_start_node->next != end_pos)
-        {
-            st::detail::link_nodes<node_ptr>(new_start_node, end_pos);
-            changed = true;
-        }
-    }
-    else
-    {
-        // Insert a new node before the insertion position node.
-        node_ptr new_node(new node);
-        new_node->key = std::move(end_key);
-        new_node->value_leaf.value = std::move(old_value);
+        // The inserted segment ends inside an existing segment.  Insert a new node
+        // at the end key, to keep the old value for the rest of that segment.
+        node* new_node = create_leaf_node(std::move(end_key), std::move(old_value));
 
         // Link to the left node.
-        st::detail::link_nodes<node_ptr>(new_start_node, new_node);
+        st::detail::link_nodes(new_start_node, new_node);
 
         // Link to the right node.
-        st::detail::link_nodes<node_ptr>(new_node, end_pos);
+        st::detail::link_nodes(new_node, end_pos);
         changed = true;
     }
 
     if (changed)
         m_valid_tree = false;
 
-    return ::std::pair<const_iterator, bool>(const_iterator(this, new_start_node.get()), changed);
+    return ::std::pair<const_iterator, bool>(const_iterator(this, new_start_node), changed);
 }
 
 template<typename Key, typename Value>
@@ -357,8 +350,8 @@ template<typename Key, typename Value>
     }
 
     p = get_insertion_pos_leaf(start_key, p);
-    node_ptr start_pos(const_cast<node*>(p));
-    return insert_to_pos(std::move(start_pos), start_key, end_key, std::move(val));
+    node* start_pos = const_cast<node*>(p);
+    return insert_to_pos(start_pos, start_key, end_key, std::move(val));
 }
 
 template<typename Key, typename Value>
@@ -377,15 +370,15 @@ void flat_segment_tree<Key, Value>::shift_left(key_type start_key, key_type end_
         // invalid key value.
         return;
 
-    node_ptr node_pos;
+    node* node_pos = nullptr;
     if (left_leaf_key == start_key)
         node_pos = m_left_leaf;
     else
     {
         // Get the first node with a key value equal to or greater than the
         // start key value.  But we want to skip the leftmost node.
-        const node* p = get_insertion_pos_leaf(start_key, m_left_leaf->next.get());
-        node_pos.reset(const_cast<node*>(p));
+        const node* p = get_insertion_pos_leaf(start_key, m_left_leaf->next);
+        node_pos = const_cast<node*>(p);
     }
 
     if (!node_pos)
@@ -426,15 +419,15 @@ void flat_segment_tree<Key, Value>::shift_left(key_type start_key, key_type end_
     // Move the first node to the starting position, and from there search
     // for the first node whose key value is greater than the end value.
     node_pos->key = start_key;
-    node_ptr start_pos = node_pos;
+    node* start_pos = node_pos;
     node_pos = node_pos->next;
     value_type last_seg_value = start_pos->value_leaf.value;
-    while (node_pos.get() != m_right_leaf.get() && node_pos->key <= end_key)
+    while (node_pos != m_right_leaf && node_pos->key <= end_key)
     {
         last_seg_value = node_pos->value_leaf.value;
-        node_ptr next = node_pos->next;
-        disconnect_all_nodes(node_pos.get());
-        node_pos = std::move(next);
+        node* next = node_pos->next;
+        m_leaf_pool.destroy(node_pos);
+        node_pos = next;
     }
 
     start_pos->value_leaf.value = last_seg_value;
@@ -447,7 +440,7 @@ void flat_segment_tree<Key, Value>::shift_left(key_type start_key, key_type end_
         // node.
         start_pos->prev->next = start_pos->next;
         start_pos->next->prev = start_pos->prev;
-        disconnect_all_nodes(start_pos.get());
+        m_leaf_pool.destroy(start_pos);
     }
 
     shift_leaf_key_left(node_pos, m_right_leaf, segment_size);
@@ -472,8 +465,7 @@ void flat_segment_tree<Key, Value>::shift_right(key_type pos, key_type size, boo
     {
         // Position is at the leftmost node.  Shift all the other nodes,
         // and insert a new node at (pos + size) position.
-        node_ptr cur_node = m_left_leaf->next;
-        shift_leaf_key_right(cur_node, m_right_leaf, size);
+        shift_leaf_key_right(m_left_leaf->next, m_right_leaf, size);
 
         if (m_left_leaf->value_leaf.value != m_init_val && !skip_start_node)
         {
@@ -481,14 +473,12 @@ void flat_segment_tree<Key, Value>::shift_right(key_type pos, key_type size, boo
             {
                 // The leftmost leaf node has a non-initial value.  We need to
                 // insert a new node to carry that value after the shift.
-                node_ptr new_node(new node);
-                new_node->key = pos + size;
-                new_node->value_leaf.value = m_left_leaf->value_leaf.value;
+                node* new_node = create_leaf_node(pos + size, m_left_leaf->value_leaf.value);
                 m_left_leaf->value_leaf.value = m_init_val;
                 new_node->prev = m_left_leaf;
                 new_node->next = m_left_leaf->next;
                 m_left_leaf->next->prev = new_node;
-                m_left_leaf->next = std::move(new_node);
+                m_left_leaf->next = new_node;
             }
             else
             {
@@ -504,8 +494,8 @@ void flat_segment_tree<Key, Value>::shift_right(key_type pos, key_type size, boo
 
     // Get the first node with a key value equal to or greater than the
     // start key value.  But we want to skip the leftmost node.
-    const node* p = get_insertion_pos_leaf(pos, m_left_leaf->next.get());
-    node_ptr cur_node(const_cast<node*>(p));
+    const node* p = get_insertion_pos_leaf(pos, m_left_leaf->next);
+    node* cur_node = const_cast<node*>(p);
 
     // If the point of insertion is at an existing node position, don't
     // shift that node but start with the one after it if that's
@@ -542,7 +532,7 @@ template<typename Key, typename Value>
             *start_key = pos->prev->key;
         if (end_key)
             *end_key = pos->key;
-        return ret_type(const_iterator(this, pos->prev.get()), true);
+        return ret_type(const_iterator(this, pos->prev), true);
     }
 
     return ret_type(const_iterator(this, true), false);
@@ -558,7 +548,7 @@ template<typename Key, typename Value>
         // key value is out-of-bound.
         return ret_type(const_iterator(this, true), false);
 
-    const node* pos = get_insertion_pos_leaf(key, m_left_leaf.get());
+    const node* pos = get_insertion_pos_leaf(key, m_left_leaf);
     return search_impl(pos, key, value, start_key, end_key);
 }
 
@@ -595,7 +585,7 @@ template<typename Key, typename Value>
 template<typename Key, typename Value>
 typename flat_segment_tree<Key, Value>::const_iterator flat_segment_tree<Key, Value>::search(key_type key) const
 {
-    return search_by_key_impl(m_left_leaf.get(), key);
+    return search_by_key_impl(m_left_leaf, key);
 }
 
 template<typename Key, typename Value>
@@ -620,7 +610,7 @@ typename flat_segment_tree<Key, Value>::const_iterator flat_segment_tree<Key, Va
     if (pos->key == key)
         return const_iterator(this, pos);
     else if (pos->prev && pos->prev->key < key)
-        return const_iterator(this, pos->prev.get());
+        return const_iterator(this, pos->prev);
 
     return const_iterator(this, true);
 }
@@ -763,8 +753,8 @@ void flat_segment_tree<Key, Value>::build_tree()
 template<typename Key, typename Value>
 bool flat_segment_tree<Key, Value>::operator==(const flat_segment_tree& other) const noexcept(nothrow_eq_comparable_v)
 {
-    const node* n1 = m_left_leaf.get();
-    const node* n2 = other.m_left_leaf.get();
+    const node* n1 = m_left_leaf;
+    const node* n2 = other.m_left_leaf;
 
     if ((!n1 && n2) || (n1 && !n2))
         // Either one of them is nullptr;
@@ -781,8 +771,8 @@ bool flat_segment_tree<Key, Value>::operator==(const flat_segment_tree& other) c
         if (!(n1->value_leaf == n2->value_leaf))
             return false;
 
-        n1 = n1->next.get();
-        n2 = n2->next.get();
+        n1 = n1->next;
+        n2 = n2->next;
     }
 
     if (n2)
@@ -805,7 +795,7 @@ const typename flat_segment_tree<Key, Value>::node* flat_segment_tree<Key, Value
             // Found the insertion position.
             return cur_node;
         }
-        cur_node = cur_node->prev.get();
+        cur_node = cur_node->prev;
     }
     return nullptr;
 }
@@ -824,17 +814,9 @@ const typename flat_segment_tree<Key, Value>::node* flat_segment_tree<Key, Value
             // Found the insertion position.
             return cur_node;
         }
-        cur_node = cur_node->next.get();
+        cur_node = cur_node->next;
     }
     return nullptr;
-}
-
-template<typename Key, typename Value>
-void flat_segment_tree<Key, Value>::destroy()
-{
-    disconnect_leaf_nodes(m_left_leaf.get(), m_right_leaf.get());
-    m_nonleaf_node_pool.clear();
-    m_root_node = nullptr;
 }
 
 template<typename Key, typename Value>

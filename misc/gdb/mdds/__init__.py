@@ -92,7 +92,7 @@ class FlatSegmentTreePrinter(object):
 
     def to_string(self):
         def key(name):
-            return IntrusivePtr(self.val[name])['value_leaf']['key']
+            return self.val[name].dereference()['key']
         return '%s [%d..%d]' % (self.typename, key('m_left_leaf'), key('m_right_leaf'))
 
     def children(self):
@@ -104,8 +104,8 @@ class FlatSegmentTreePrinter(object):
     class iterator(six.Iterator):
 
         def __init__(self, begin, end):
-            self.node = IntrusivePtr(begin)
-            self.end = IntrusivePtr(end)
+            self.node = begin
+            self.end = end
 
         def __iter__(self):
             return self
@@ -113,10 +113,11 @@ class FlatSegmentTreePrinter(object):
         def __next__(self):
             if self.node == self.end:
                 raise StopIteration
-            start = self.node['value_leaf']['key']
-            val = self.node['value_leaf']['value']
-            self.node = IntrusivePtr(self.node['next'])
-            return ('%d..%d' % (start, self.node['value_leaf']['key']), val)
+            node = self.node.dereference()
+            start = node['key']
+            val = node['value_leaf']['value']
+            self.node = node['next']
+            return ('%d..%d' % (start, self.node.dereference()['key']), val)
 
 
 class FlatSegmentTreeIteratorPrinter(object):
@@ -130,8 +131,8 @@ class FlatSegmentTreeIteratorPrinter(object):
         pos = self.val['m_pos']
         if not pos:
             return 'singular %s' % self.typename
-        node = pos.dereference()['value_leaf']
-        return '%s [%s] = %s' % (self.typename, node['key'], node['value'])
+        node = pos.dereference()
+        return '%s [%s] = %s' % (self.typename, node['key'], node['value_leaf']['value'])
 
 
 class FlatSegmentTreeSegmentIteratorPrinter(object):

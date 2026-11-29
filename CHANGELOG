@@ -63,6 +63,19 @@ mdds 4.1.0
     capacity is reserved up front, in place of std::deque.  This
     speeds up search, insertion and removal.
 
+* flat_segment_tree
+
+  * leaf nodes are now allocated in chunks from a pool that the tree
+    owns, and are no longer reference-counted.  A tree with many
+    segments makes far fewer memory allocations and uses less memory per
+    segment.  This change should improve the performance of segment
+    insertion, tree copy, iteration over leaf nodes and tree
+    destruction.  A leaf node that is removed is used again by the same
+    tree, and its memory is released when the tree is destroyed.
+
+  * node_ptr is now an alias of node*, and node no longer has the
+    refcount member.
+
 mdds 4.0.0
 
 * general

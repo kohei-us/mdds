@@ -39,6 +39,7 @@
 #include <iostream>
 #include <new>
 #include <optional>
+#include <random>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -189,12 +190,6 @@ mdds::flat_segment_tree<int, ValueT>& ordered_tree()
     return db;
 }
 
-void build_shared_trees()
-{
-    ordered_tree<int>();
-    ordered_tree<std::string>();
-}
-
 /**
  * Measures the part of a case between start() and stop().  It measures the
  * time, or the allocations when count_allocations() was called before.  The
@@ -304,14 +299,81 @@ std::uint64_t refill(measurement& m)
     return tree_checksum(db);
 }
 
-std::uint64_t iterate(measurement& m)
+/**
+ * Build a large tree, remove the leaf nodes at the odd keys in a random
+ * order, then create them again in another random order.  Afterward the
+ * order of these nodes in memory no longer follows the order of their keys.
+ *
+ * @param m When given, it measures the removal and the creation.
+ */
+fst_type make_scattered_tree(measurement* m = nullptr)
 {
-    const fst_type& db = ordered_tree<int>();
+    // The value of a segment is its start key, so that no two neighboring
+    // segments have the same value.
+    fst_type db(0, large_size, 0);
+
+    for (int i = 0; i < large_size; ++i)
+        db.insert_back(i, i + 1, i);
+
+    std::vector<fst_type::const_iterator> hints;
+    std::vector<int> remove_keys;
+
+    for (auto it = db.begin(); it != db.end(); ++it)
+    {
+        if (it->first % 2 == 0)
+            // Even key positions are used as position hints.
+            hints.push_back(it);
+        else
+            // Odd key positions are to be removed and added again.
+            remove_keys.push_back(it->first);
+    }
+
+    std::mt19937 rng(0);
+    std::shuffle(remove_keys.begin(), remove_keys.end(), rng);
+
+    std::vector<int> create_keys = remove_keys;
+    std::shuffle(create_keys.begin(), create_keys.end(), rng);
+
+    if (m)
+        m->start();
+
+    // Remove the node at each odd key, by giving its segment the value of
+    // the segment before it.
+    for (int key : remove_keys)
+        db.insert(hints[key / 2], key, key + 1, key - 1);
+
+    // Create the nodes again, by giving each segment its own value back.
+    for (int key : create_keys)
+        db.insert(hints[key / 2], key, key + 1, key);
+
+    if (m)
+        m->stop();
+
+    return db;
+}
+
+/** Scattered tree shared by the cases that only read from it. */
+const fst_type& scattered_tree()
+{
+    static fst_type db = make_scattered_tree();
+    return db;
+}
+
+std::uint64_t churn(measurement& m)
+{
+    fst_type db = make_scattered_tree(&m);
+    return tree_checksum(db);
+}
+
+std::uint64_t iterate_tree(const fst_type& db, measurement& m)
+{
     std::uint64_t sum = 0;
 
     m.start();
     for (std::size_t pass = 0; pass < iterate_passes; ++pass)
     {
+        // The following range-based for loop iterates over the entire leaf node
+        // chain.
         for (const auto& node : db)
         {
             sum += static_cast<std::uint64_t>(node.first);
@@ -321,6 +383,16 @@ std::uint64_t iterate(measurement& m)
     m.stop();
 
     return sum;
+}
+
+std::uint64_t iterate(measurement& m)
+{
+    return iterate_tree(ordered_tree<int>(), m);
+}
+
+std::uint64_t iterate_scattered(measurement& m)
+{
+    return iterate_tree(scattered_tree(), m);
 }
 
 void add_small_trees(std::vector<fst_type>& trees)
@@ -376,6 +448,8 @@ const bench_entry entries[] = {
     {"destroy-string", destroy_tree<std::string>},
     {"refill", refill},
     {"iterate", iterate},
+    {"churn", churn},
+    {"iterate-scattered", iterate_scattered},
     {"small-trees-construct", small_trees_construct},
     {"small-trees-destroy", small_trees_destroy},
 };
@@ -435,6 +509,13 @@ void run_case(const bench_entry& entry, std::size_t repeat)
     print_metric(entry.name, "peak-bytes", m.allocs().peak_bytes);
     print_metric(entry.name, "end-bytes", m.allocs().live_bytes);
     print_metric(entry.name, "checksum", checksum);
+}
+
+void build_shared_trees()
+{
+    ordered_tree<int>();
+    ordered_tree<std::string>();
+    scattered_tree();
 }
 
 void print_tree_sizes()

@@ -19,15 +19,15 @@ struct forward_itr_handler
 
     static const typename fst_type::node* init_pos(const fst_type* _db, bool _end)
     {
-        return _end ? _db->m_right_leaf.get() : _db->m_left_leaf.get();
+        return _end ? _db->m_right_leaf : _db->m_left_leaf;
     }
 
     static void inc(const fst_type* _db, const typename fst_type::node*& p, bool& end)
     {
-        if (p == _db->m_right_leaf.get())
+        if (p == _db->m_right_leaf)
             end = true;
         else
-            p = p->next.get();
+            p = p->next;
     }
 
     static void dec(const typename fst_type::node*& p, bool& end)
@@ -35,7 +35,7 @@ struct forward_itr_handler
         if (end)
             end = false;
         else
-            p = p->prev.get();
+            p = p->prev;
     }
 };
 
@@ -49,15 +49,15 @@ struct reverse_itr_handler
 
     static const typename fst_type::node* init_pos(const fst_type* _db, bool _end)
     {
-        return _end ? _db->m_left_leaf.get() : _db->m_right_leaf.get();
+        return _end ? _db->m_left_leaf : _db->m_right_leaf;
     }
 
     static void inc(const fst_type* _db, const typename fst_type::node*& p, bool& end)
     {
-        if (p == _db->m_left_leaf.get())
+        if (p == _db->m_left_leaf)
             end = true;
         else
-            p = p->prev.get();
+            p = p->prev;
     }
 
     static void dec(const typename fst_type::node*& p, bool& end)
@@ -65,7 +65,7 @@ struct reverse_itr_handler
         if (end)
             end = false;
         else
-            p = p->next.get();
+            p = p->next;
     }
 };
 
@@ -247,8 +247,8 @@ public:
     const_segment_iterator& operator++()
     {
         assert(m_start);
-        m_start = m_start->next.get();
-        m_end = m_start->next.get();
+        m_start = m_start->next;
+        m_end = m_start->next;
         update_node();
         return *this;
     }
@@ -257,8 +257,8 @@ public:
     {
         assert(m_start);
         const_segment_iterator ret = *this;
-        m_start = m_start->next.get();
-        m_end = m_start->next.get();
+        m_start = m_start->next;
+        m_end = m_start->next;
         update_node();
         return ret;
     }
@@ -266,8 +266,8 @@ public:
     const_segment_iterator& operator--()
     {
         assert(m_start);
-        m_start = m_start->prev.get();
-        m_end = m_start->next.get();
+        m_start = m_start->prev;
+        m_end = m_start->next;
         update_node();
         return *this;
     }
@@ -276,8 +276,8 @@ public:
     {
         assert(m_start);
         const_segment_iterator ret = *this;
-        m_start = m_start->prev.get();
-        m_end = m_start->next.get();
+        m_start = m_start->prev;
+        m_end = m_start->next;
         update_node();
         return ret;
     }

@@ -13,6 +13,7 @@
 #include <type_traits>
 
 #include "./node.hpp"
+#include "./leaf_node_pool.hpp"
 #include "./flat_segment_tree_itr.hpp"
 #include "./global.hpp"
 
@@ -53,7 +54,7 @@ public:
         {}
     };
 
-    using node = st::detail::node<key_type, leaf_value_type>;
+    using node = st::detail::leaf_node<key_type, leaf_value_type>;
     using node_ptr = typename node::node_ptr;
     using nonleaf_node = st::detail::nonleaf_node<key_type, nonleaf_value_type>;
 
@@ -503,13 +504,17 @@ public:
      *
      * @return number of leaf nodes.
      */
-    size_type leaf_size() const
-        noexcept(noexcept(st::detail::count_leaf_nodes<size_type>(m_left_leaf.get(), m_right_leaf.get())))
+    size_type leaf_size() const noexcept(noexcept(st::detail::count_leaf_nodes<size_type>(m_left_leaf, m_right_leaf)))
     {
-        return st::detail::count_leaf_nodes<size_type>(m_left_leaf.get(), m_right_leaf.get());
+        return st::detail::count_leaf_nodes<size_type>(m_left_leaf, m_right_leaf);
     }
 
 #ifdef MDDS_UNIT_TEST
+    const st::detail::leaf_node_pool<node>& get_leaf_pool() const
+    {
+        return m_leaf_pool;
+    }
+
     const nonleaf_node* get_root_node() const
     {
         return m_root_node;
@@ -547,13 +552,13 @@ public:
             assert(!"attempted to dump an invalid tree!");
 
         size_t node_count = mdds::st::detail::tree_dumper<tree_dumper_traits>::dump(std::cout, *this, m_root_node);
-        size_t node_instance_count = node::get_instance_count();
+        size_t pool_node_count = m_leaf_pool.size();
         size_t leaf_count = leaf_size();
 
-        cout << "tree node count = " << node_count << "; node instance count = " << node_instance_count
+        cout << "tree node count = " << node_count << "; node count in pool = " << pool_node_count
              << "; leaf node count = " << leaf_count << endl;
 
-        assert(leaf_count == node_instance_count);
+        assert(leaf_count == pool_node_count);
     }
 
     void dump_leaf_nodes() const
@@ -563,7 +568,7 @@ public:
 
         cout << "------------------------------------------" << endl;
 
-        node_ptr cur_node = m_left_leaf;
+        const node* cur_node = m_left_leaf;
         long node_id = 0;
         while (cur_node)
         {
@@ -571,7 +576,7 @@ public:
                  << endl;
             cur_node = cur_node->next;
         }
-        cout << endl << "  node instance count = " << node::get_instance_count() << endl;
+        cout << endl << "  node count in pool = " << m_leaf_pool.size() << endl;
     }
 
     /**
@@ -585,7 +590,7 @@ public:
     {
         {
             // Start from the left-most node, and traverse right.
-            node* cur_node = m_left_leaf.get();
+            node* cur_node = m_left_leaf;
             typename ::std::vector<key_type>::const_iterator itr = key_values.begin(), itr_end = key_values.end();
             for (; itr != itr_end; ++itr)
             {
@@ -597,7 +602,7 @@ public:
                     // Key values differ.
                     return false;
 
-                cur_node = cur_node->next.get();
+                cur_node = cur_node->next;
             }
 
             if (cur_node)
@@ -608,7 +613,7 @@ public:
 
         {
             // Start from the right-most node, and traverse left.
-            node* cur_node = m_right_leaf.get();
+            node* cur_node = m_right_leaf;
             typename ::std::vector<key_type>::const_reverse_iterator itr = key_values.rbegin(),
                                                                      itr_end = key_values.rend();
             for (; itr != itr_end; ++itr)
@@ -621,7 +626,7 @@ public:
                     // Key values differ.
                     return false;
 
-                cur_node = cur_node->prev.get();
+                cur_node = cur_node->prev;
             }
 
             if (cur_node)
@@ -642,8 +647,8 @@ public:
      */
     bool verify_values(const ::std::vector<value_type>& values) const
     {
-        node* cur_node = m_left_leaf.get();
-        node* end_node = m_right_leaf.get();
+        node* cur_node = m_left_leaf;
+        node* end_node = m_right_leaf;
         typename ::std::vector<value_type>::const_iterator itr = values.begin(), itr_end = values.end();
         for (; itr != itr_end; ++itr)
         {
@@ -654,7 +659,7 @@ public:
                 // Key values differ.
                 return false;
 
-            cur_node = cur_node->next.get();
+            cur_node = cur_node->next;
         }
 
         if (cur_node != end_node)
@@ -670,6 +675,18 @@ private:
     const_iterator search_by_key_impl(const node* start_pos, key_type key) const;
 
     const node* search_tree_for_leaf_node(key_type key) const;
+
+    /**
+     * Take a leaf node from the pool, and set its key and value.  The node is
+     * not linked to any other node.
+     */
+    node* create_leaf_node(key_type key, value_type value)
+    {
+        node* p = m_leaf_pool.create();
+        p->key = std::move(key);
+        p->value_leaf.value = std::move(value);
+        return p;
+    }
 
     void append_new_segment(key_type start_key)
     {
@@ -690,13 +707,11 @@ private:
             // new segment.
             return;
 
-        node_ptr new_node(new node);
-        new_node->key = start_key;
-        new_node->value_leaf.value = m_init_val;
+        node* new_node = create_leaf_node(start_key, m_init_val);
         new_node->prev = m_right_leaf->prev;
         new_node->next = m_right_leaf;
         m_right_leaf->prev->next = new_node;
-        m_right_leaf->prev = std::move(new_node);
+        m_right_leaf->prev = new_node;
         m_valid_tree = false;
     }
 
@@ -704,7 +719,7 @@ private:
         key_type start_key, key_type end_key, value_type val, bool forward);
 
     ::std::pair<const_iterator, bool> insert_to_pos(
-        node_ptr start_pos, key_type start_key, key_type end_key, value_type val);
+        node* start_pos, key_type start_key, key_type end_key, value_type val);
 
     ::std::pair<const_iterator, bool> search_impl(
         const node* pos, key_type key, value_type& value, key_type* start_key, key_type* end_key) const;
@@ -723,21 +738,20 @@ private:
      */
     const node* get_insertion_pos_leaf(const key_type& key, const node* start_pos) const;
 
-    static void shift_leaf_key_left(node_ptr& begin_node, node_ptr& end_node, key_type shift_value)
+    static void shift_leaf_key_left(node* begin_node, node* end_node, key_type shift_value)
     {
-        node* cur_node_p = begin_node.get();
-        node* end_node_p = end_node.get();
-        while (cur_node_p != end_node_p)
+        node* cur_node = begin_node;
+        while (cur_node != end_node)
         {
-            cur_node_p->key -= shift_value;
-            cur_node_p = cur_node_p->next.get();
+            cur_node->key -= shift_value;
+            cur_node = cur_node->next;
         }
     }
 
-    static void shift_leaf_key_right(node_ptr& cur_node, node_ptr& end_node, key_type shift_value)
+    void shift_leaf_key_right(node* cur_node, node* end_node, key_type shift_value)
     {
         key_type end_node_key = end_node->key;
-        while (cur_node.get() != end_node.get())
+        while (cur_node != end_node)
         {
             cur_node->key += shift_value;
             if (cur_node->key < end_node_key)
@@ -751,20 +765,18 @@ private:
             // Remove all nodes that follows, and connect the previous node
             // with the end node.
 
-            node_ptr last_node = cur_node->prev;
-            while (cur_node.get() != end_node.get())
+            node* last_node = cur_node->prev;
+            while (cur_node != end_node)
             {
-                node_ptr next_node = cur_node->next;
-                disconnect_all_nodes(cur_node.get());
-                cur_node = std::move(next_node);
+                node* next_node = cur_node->next;
+                m_leaf_pool.destroy(cur_node);
+                cur_node = next_node;
             }
             last_node->next = end_node;
-            end_node->prev = std::move(last_node);
+            end_node->prev = last_node;
             return;
         }
     }
-
-    void destroy();
 
     /**
      * Check and optionally adjust the start and end key values if one of them
@@ -779,8 +791,9 @@ private:
     std::vector<nonleaf_node> m_nonleaf_node_pool;
 
     const nonleaf_node* m_root_node;
-    node_ptr m_left_leaf;
-    node_ptr m_right_leaf;
+    st::detail::leaf_node_pool<node> m_leaf_pool;
+    node* m_left_leaf;
+    node* m_right_leaf;
     value_type m_init_val;
     bool m_valid_tree;
 };

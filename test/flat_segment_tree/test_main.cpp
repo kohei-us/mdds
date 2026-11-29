@@ -529,7 +529,7 @@ void fst_test_insert_search_mix()
     db_type db(0, 100, 0);
 
     build_and_dump(db);
-    TEST_ASSERT(db_type::node::get_instance_count() == db.leaf_size());
+    TEST_ASSERT(db.get_leaf_pool().size() == db.leaf_size());
     TEST_ASSERT(db.valid_tree());
     test_single_tree_search(db, 0, 0, 0, 100);
     test_single_tree_search(db, 99, 0, 0, 100);
@@ -537,7 +537,7 @@ void fst_test_insert_search_mix()
     db.insert_front(0, 10, 1);
     TEST_ASSERT(!db.valid_tree());
     build_and_dump(db);
-    TEST_ASSERT(db_type::node::get_instance_count() == db.leaf_size());
+    TEST_ASSERT(db.get_leaf_pool().size() == db.leaf_size());
     TEST_ASSERT(db.valid_tree());
     test_single_tree_search(db, 0, 1, 0, 10);
     test_single_tree_search(db, 5, 1, 0, 10);
@@ -547,7 +547,7 @@ void fst_test_insert_search_mix()
     db.insert_front(0, 100, 0);
     TEST_ASSERT(!db.valid_tree());
     build_and_dump(db);
-    TEST_ASSERT(db_type::node::get_instance_count() == db.leaf_size());
+    TEST_ASSERT(db.get_leaf_pool().size() == db.leaf_size());
     TEST_ASSERT(db.valid_tree());
     test_single_tree_search(db, 0, 0, 0, 100);
     test_single_tree_search(db, 99, 0, 0, 100);
@@ -556,7 +556,7 @@ void fst_test_insert_search_mix()
     db.insert_front(30, 40, 5);
     TEST_ASSERT(!db.valid_tree());
     build_and_dump(db);
-    TEST_ASSERT(db_type::node::get_instance_count() == db.leaf_size());
+    TEST_ASSERT(db.get_leaf_pool().size() == db.leaf_size());
     TEST_ASSERT(db.valid_tree());
     test_single_tree_search(db, 10, 5, 10, 20);
     test_single_tree_search(db, 20, 0, 20, 30);
@@ -566,7 +566,7 @@ void fst_test_insert_search_mix()
     db.insert_front(18, 22, 6);
     TEST_ASSERT(!db.valid_tree());
     build_and_dump(db);
-    TEST_ASSERT(db_type::node::get_instance_count() == db.leaf_size());
+    TEST_ASSERT(db.get_leaf_pool().size() == db.leaf_size());
     TEST_ASSERT(db.valid_tree());
     test_single_tree_search(db, 18, 6, 18, 22);
     test_single_tree_search(db, 22, 0, 22, 30);
@@ -575,14 +575,14 @@ void fst_test_insert_search_mix()
     db.insert_front(19, 30, 5);
     TEST_ASSERT(!db.valid_tree());
     build_and_dump(db);
-    TEST_ASSERT(db_type::node::get_instance_count() == db.leaf_size());
+    TEST_ASSERT(db.get_leaf_pool().size() == db.leaf_size());
     TEST_ASSERT(db.valid_tree());
     test_single_tree_search(db, 19, 5, 19, 40);
 
     db.insert_front(-100, 500, 999);
     TEST_ASSERT(!db.valid_tree());
     build_and_dump(db);
-    TEST_ASSERT(db_type::node::get_instance_count() == db.leaf_size());
+    TEST_ASSERT(db.get_leaf_pool().size() == db.leaf_size());
     TEST_ASSERT(db.valid_tree());
     test_single_tree_search(db, 30, 999, 0, 100);
 }
@@ -1300,28 +1300,28 @@ void fst_test_copy_ctor()
 
     {
         // Original node.
-        fst::node_ptr node1(new fst::node);
-        node1->key = 10;
-        node1->value_leaf.value = 500;
-        TEST_ASSERT(node1->is_leaf);
-        TEST_ASSERT(!node1->parent);
-        TEST_ASSERT(!node1->prev);
-        TEST_ASSERT(!node1->next);
+        fst::node node1;
+        node1.key = 10;
+        node1.value_leaf.value = 500;
+        TEST_ASSERT(node1.is_leaf);
+        TEST_ASSERT(!node1.parent);
+        TEST_ASSERT(!node1.prev);
+        TEST_ASSERT(!node1.next);
 
         // Copy it to new node.
-        fst::node_ptr node2(new fst::node(*node1));
-        TEST_ASSERT(node2->is_leaf);
-        TEST_ASSERT(!node2->parent);
-        TEST_ASSERT(!node2->prev);
-        TEST_ASSERT(!node2->next);
-        TEST_ASSERT(node2->key == 10);
-        TEST_ASSERT(node2->value_leaf.value == 500);
+        fst::node node2(node1);
+        TEST_ASSERT(node2.is_leaf);
+        TEST_ASSERT(!node2.parent);
+        TEST_ASSERT(!node2.prev);
+        TEST_ASSERT(!node2.next);
+        TEST_ASSERT(node2.key == 10);
+        TEST_ASSERT(node2.value_leaf.value == 500);
 
         // Changing the values of the original should not modify the second node.
-        node1->key = 35;
-        node1->value_leaf.value = 200;
-        TEST_ASSERT(node2->key == 10);
-        TEST_ASSERT(node2->value_leaf.value == 500);
+        node1.key = 35;
+        node1.value_leaf.value = 200;
+        TEST_ASSERT(node2.key == 10);
+        TEST_ASSERT(node2.value_leaf.value == 500);
     }
 
     {
@@ -2073,6 +2073,142 @@ void fst_test_clear()
     TEST_ASSERT(!db.valid_tree());
 }
 
+/**
+ * The tree takes its leaf nodes from a pool.  Check that removed nodes go
+ * back to the pool and are used again, and that a copied, moved or cleared
+ * tree has the expected number of nodes in its pool.
+ */
+void fst_test_leaf_node_reuse()
+{
+    MDDS_TEST_FUNC_SCOPE;
+
+    using db_type = flat_segment_tree<int, int>;
+    db_type db(0, 1000, 0);
+
+    // A new tree has the two end nodes.
+    TEST_ASSERT(db.leaf_size() == 2);
+    TEST_ASSERT(db.get_leaf_pool().size() == 2);
+
+    // 100 segments with alternating values, each with its own leaf node.
+    for (int i = 0; i < 100; ++i)
+        db.insert_back(i * 10, i * 10 + 10, i % 2 + 1);
+
+    TEST_ASSERT(db.leaf_size() == 101);
+    TEST_ASSERT(db.get_leaf_pool().size() == 101);
+    const std::size_t chunk_count = db.get_leaf_pool().chunk_count();
+
+    // One segment over the whole range removes them all.
+    db.insert_back(0, 1000, 0);
+    TEST_ASSERT(db.leaf_size() == 2);
+    TEST_ASSERT(db.get_leaf_pool().size() == 2);
+
+    // The same segments again use the released nodes.
+    for (int i = 0; i < 100; ++i)
+        db.insert_back(i * 10, i * 10 + 10, i % 2 + 1);
+
+    TEST_ASSERT(db.leaf_size() == 101);
+    TEST_ASSERT(db.get_leaf_pool().size() == 101);
+    TEST_ASSERT(db.get_leaf_pool().chunk_count() == chunk_count);
+
+    // A copy has its own nodes.
+    db_type copied(db);
+    TEST_ASSERT(copied == db);
+    TEST_ASSERT(copied.leaf_size() == 101);
+    TEST_ASSERT(copied.get_leaf_pool().size() == 101);
+    TEST_ASSERT(db.get_leaf_pool().size() == 101);
+
+    // A moved-to tree takes over the nodes of the source.
+    db_type moved(std::move(copied));
+    TEST_ASSERT(moved == db);
+    TEST_ASSERT(moved.get_leaf_pool().size() == 101);
+
+    // clear() keeps the two end nodes.
+    db.clear();
+    TEST_ASSERT(db.leaf_size() == 2);
+    TEST_ASSERT(db.get_leaf_pool().size() == 2);
+}
+
+/**
+ * A removed node stays in the pool.  Check that the value stored in it is
+ * released when the node is removed, not when the tree is destroyed.
+ */
+void fst_test_removed_node_value()
+{
+    MDDS_TEST_FUNC_SCOPE;
+
+    // The reference count of a value is one plus the number of leaf nodes
+    // that hold it.
+    using db_type = flat_segment_tree<int, std::shared_ptr<int>>;
+    auto v1 = std::make_shared<int>(1);
+    auto v2 = std::make_shared<int>(2);
+
+    {
+        db_type db(0, 100, nullptr);
+        const auto& pool = db.get_leaf_pool();
+
+        // insert() removes the nodes that the new segment covers.
+        db.insert_back(10, 20, v1);
+        db.insert_back(20, 30, v2);
+        TEST_ASSERT(db.leaf_size() == 5); // 0, 10, 20, 30, 100
+        TEST_ASSERT(v1.use_count() == 2);
+        TEST_ASSERT(v2.use_count() == 2);
+
+        db.insert_back(0, 100, nullptr);
+        TEST_ASSERT(db.leaf_size() == 2); // 0, 100
+        TEST_ASSERT(pool.size() == 2);
+        TEST_ASSERT(v1.use_count() == 1);
+        TEST_ASSERT(v2.use_count() == 1);
+
+        // clear() removes all nodes but the two end nodes.
+        db.insert_back(10, 20, v1);
+        db.insert_back(20, 30, v2);
+        TEST_ASSERT(v1.use_count() == 2);
+        TEST_ASSERT(v2.use_count() == 2);
+
+        db.clear();
+        TEST_ASSERT(db.leaf_size() == 2); // 0, 100
+        TEST_ASSERT(pool.size() == 2);
+        TEST_ASSERT(v1.use_count() == 1);
+        TEST_ASSERT(v2.use_count() == 1);
+
+        db.insert_back(10, 20, v1);
+        db.insert_back(20, 30, v2);
+        TEST_ASSERT(v1.use_count() == 2);
+        TEST_ASSERT(v2.use_count() == 2);
+
+        // shift_left() removes the nodes in the removed range.
+        db.shift_left(10, 30);
+        TEST_ASSERT(db.leaf_size() == 2); // 0, 100
+        TEST_ASSERT(pool.size() == 2);
+        TEST_ASSERT(v1.use_count() == 1);
+        TEST_ASSERT(v2.use_count() == 1);
+
+        db.insert_back(10, 20, v1);
+        db.insert_back(20, 30, v2);
+        TEST_ASSERT(db.leaf_size() == 5); // 0, 10, 20, 30, 100
+        TEST_ASSERT(v1.use_count() == 2);
+        TEST_ASSERT(v2.use_count() == 2);
+
+        // shift_right() removes the nodes that are pushed past the end.
+        db.shift_right(10, 80, false);
+        TEST_ASSERT(db.leaf_size() == 3); // 0, 90, 100
+        TEST_ASSERT(pool.size() == 3);
+        TEST_ASSERT(v1.use_count() == 2);
+        TEST_ASSERT(v2.use_count() == 1); // v2 gets pushed out of the range
+
+        // This insert() adds a segment that joins with [90-100). The reference
+        // count of v1 should not increase.
+        db.insert_back(80, 90, v1);
+        TEST_ASSERT(db.leaf_size() == 3); // 0, 80, 100
+        TEST_ASSERT(pool.size() == 3);
+        TEST_ASSERT(v1.use_count() == 2);
+    }
+
+    // The nodes of a destroyed tree no longer hold the values.
+    TEST_ASSERT(v1.use_count() == 1);
+    TEST_ASSERT(v2.use_count() == 1);
+}
+
 void fst_test_assignment()
 {
     MDDS_TEST_FUNC_SCOPE;
@@ -2563,6 +2699,8 @@ int main(int argc, char** argv)
             fst_test_swap();
             fst_test_swap_tree_memory();
             fst_test_clear();
+            fst_test_leaf_node_reuse();
+            fst_test_removed_node_value();
             fst_test_assignment();
             fst_test_move_assignment();
             fst_test_non_numeric_value();

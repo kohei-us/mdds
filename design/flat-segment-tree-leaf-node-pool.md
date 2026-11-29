@@ -8,7 +8,7 @@ SPDX-License-Identifier: MIT
 
 This document details the non-obvious design choices behind
 `st::detail::leaf_node_pool`, the pool that the leaf nodes of
-`flat_segment_tree` are to be taken from.
+`flat_segment_tree` are taken from.
 
 ## Structure
 
@@ -66,3 +66,24 @@ The node type must be default-constructible and assignable, and must
 have a member named `next` that is a pointer to the node type.  The
 `next` member of a default-constructed node must be null, because
 `create()` sets it to null in a node that is used again.
+
+## Use in flat_segment_tree
+
+The tree owns the pool as a member, and the pool owns the leaf nodes.
+The nodes point to each other with plain pointers and carry no reference
+count.
+
+- The destructor of the tree does not walk the leaf nodes.  The pool
+  releases its chunks, which destroys every node in them.
+- The code that removes a node reads its `next` pointer before it calls
+  `destroy()`, because `destroy()` overwrites that pointer.
+- `clear()` returns all nodes but the two end nodes to the pool.  The
+  pool keeps its chunks.
+- The move constructor and `swap()` exchange the pools.  The nodes stay
+  where they are, so the pointers between them remain correct.
+- The copy constructor creates the nodes in key order, so the nodes of a
+  copy are next to each other in memory.
+
+An iterator that points to a removed node is invalid, as it was before
+the pool.  What it points to is now a node that the tree may use again
+for another key.
