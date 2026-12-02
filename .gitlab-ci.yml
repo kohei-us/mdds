@@ -25,11 +25,9 @@ build:
     CXXFLAGS: -Wunused-parameter
   script:
     - ./autogen.sh --enable-memory-tests
-    - pushd tools/runtime-env
-    - make runtime-env
-    - popd
     - make -j $(nproc) check
     - make -j $(nproc) check-valgrind-memcheck
+    - make -C tools/runtime-env runtime-env
 
 build-clang:
   stage: build
@@ -49,3 +47,4 @@ build-clang:
   script:
     - ./autogen.sh
     - make -j $(nproc) check
+    - make -C tools/runtime-env runtime-env
