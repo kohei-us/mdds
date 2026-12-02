@@ -108,7 +108,7 @@ private:
 
         blocks_type() noexcept(nothrow_default_constructible_v);
 
-        template<stateful_clone_value... CVs>
+        template<typename... CVs>
         blocks_type(mtv::detail::clone_construction_type, const blocks_type& other, CVs&... cloners);
 
         blocks_type(const blocks_type& other);

@@ -139,7 +139,7 @@ multi_type_vector<Traits>::blocks_type::blocks_type() noexcept(nothrow_default_c
 {}
 
 template<typename Traits>
-template<stateful_clone_value... CVs>
+template<typename... CVs>
 multi_type_vector<Traits>::blocks_type::blocks_type(
     mtv::detail::clone_construction_type, const blocks_type& other, CVs&... cloners)
     : positions(other.positions), sizes(other.sizes), element_blocks(other.element_blocks)
