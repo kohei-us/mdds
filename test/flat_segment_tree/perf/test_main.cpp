@@ -40,6 +40,7 @@
 #include <new>
 #include <optional>
 #include <random>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -462,7 +463,9 @@ void print_metric(std::string_view name, std::string_view metric, T value)
 
 void print_time_metric(std::string_view name, std::string_view metric, double ms)
 {
-    std::cout << name << ',' << metric << ',' << std::fixed << std::setprecision(3) << ms << std::endl;
+    std::ostringstream os;
+    os << std::fixed << std::setprecision(3) << ms;
+    std::cout << name << ',' << metric << ',' << os.str() << std::endl;
 }
 
 void check_checksum(const bench_entry& entry, std::uint64_t expected, std::uint64_t actual)
