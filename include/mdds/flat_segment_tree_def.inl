@@ -431,7 +431,7 @@ void flat_segment_tree<Key, Value>::shift_left(key_type start_key, key_type end_
         node_pos = next;
     }
 
-    start_pos->value_leaf.value = last_seg_value;
+    start_pos->value_leaf.value = std::move(last_seg_value);
     start_pos->next = node_pos;
     node_pos->prev = start_pos;
     if (start_pos->prev && start_pos->prev->value_leaf.value == start_pos->value_leaf.value)
