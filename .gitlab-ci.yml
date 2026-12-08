@@ -48,3 +48,25 @@ build-clang:
     - ./autogen.sh
     - make -j $(nproc) check
     - make -C tools/runtime-env runtime-env
+
+# Apple clang 16 is based on clang 17.  This version rejects some valid code
+# that the later versions accept.  See https://github.com/llvm/llvm-project/issues/65810
+build-clang-17:
+  stage: build
+  image: ubuntu:24.04
+  before_script:
+    - uname -a
+    - apt update
+    - apt -y install clang-17 g++-14 make autoconf automake autotools-dev libtool pkg-config git python3-dev
+    - apt -y install libboost-all-dev
+    - ldconfig
+    - clang++-17 --version
+  variables:
+    DEBIAN_FRONTEND: noninteractive
+    CC: clang-17
+    CXX: clang++-17
+    CXXFLAGS: -Wunused-parameter
+  script:
+    - ./autogen.sh
+    - make -j $(nproc) check
+    - make -C tools/runtime-env runtime-env
