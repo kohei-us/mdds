@@ -12,15 +12,7 @@
 #include <concepts>
 #include <sstream>
 
-#include <boost/intrusive_ptr.hpp>
-
 namespace mdds { namespace st { namespace detail {
-
-#ifdef MDDS_DEBUG_NODE_BASE
-
-inline std::size_t node_instance_count = 0;
-
-#endif
 
 struct node_base
 {
@@ -93,112 +85,8 @@ public:
 };
 
 /**
- * Represents a leaf node in a segment-tree like structure.
- */
-template<typename KeyT, typename ValueT>
-struct node : node_base
-{
-    using key_type = KeyT;
-    using leaf_value_type = ValueT;
-    using node_ptr = boost::intrusive_ptr<node>;
-
-    static size_t get_instance_count()
-    {
-#ifdef MDDS_DEBUG_NODE_BASE
-        return node_instance_count;
-#else
-        return 0;
-#endif
-    }
-
-    leaf_value_type value_leaf;
-
-    key_type key = {};
-
-    node_ptr prev; /// previous sibling leaf node.
-    node_ptr next; /// next sibling leaf node.
-
-    std::size_t refcount = 0;
-
-    static constexpr bool nothrow_default_constructible_v = std::is_nothrow_default_constructible_v<key_type> &&
-                                                            std::is_nothrow_default_constructible_v<leaf_value_type> &&
-                                                            std::is_nothrow_default_constructible_v<node_ptr>;
-
-    static constexpr bool nothrow_eq_comparable_v =
-        noexcept(std::declval<key_type>() == std::declval<key_type>()) &&
-        noexcept(std::declval<leaf_value_type>() == std::declval<leaf_value_type>());
-
-public:
-    node() noexcept(nothrow_default_constructible_v) : node_base(true)
-    {
-#ifdef MDDS_DEBUG_NODE_BASE
-        ++node_instance_count;
-#endif
-    }
-
-    /**
-     * When copying node, only the stored values should be copied.
-     * Connections to the parent, left and right nodes must not be copied.
-     */
-    node(const node& r) : node_base(true), key(r.key)
-    {
-#ifdef MDDS_DEBUG_NODE_BASE
-        ++node_instance_count;
-#endif
-        value_leaf = r.value_leaf;
-    }
-
-    /**
-     * Like the copy constructor, only the stored values should be copied.
-     */
-    node& operator=(const node& r)
-    {
-        if (this == &r)
-            // assignment to self.
-            return *this;
-
-        value_leaf = r.value_leaf;
-        return *this;
-    }
-
-    ~node()
-    {
-#ifdef MDDS_DEBUG_NODE_BASE
-        --node_instance_count;
-#endif
-    }
-
-    bool operator==(const node& r) const noexcept(nothrow_eq_comparable_v)
-    {
-        return key == r.key && value_leaf == r.value_leaf;
-    }
-
-    std::string to_string() const
-    {
-        std::ostringstream os;
-        os << "[" << key << "]";
-        return os.str();
-    }
-};
-
-template<typename KeyT, typename ValueT>
-inline void intrusive_ptr_add_ref(node<KeyT, ValueT>* p)
-{
-    ++p->refcount;
-}
-
-template<typename KeyT, typename ValueT>
-inline void intrusive_ptr_release(node<KeyT, ValueT>* p)
-{
-    --p->refcount;
-    if (!p->refcount)
-        delete p;
-}
-
-/**
- * Represents a leaf node in a segment-tree like structure.  Unlike node, it
- * carries no reference count, and it points to its sibling nodes with plain
- * pointers.  The tree takes its leaf nodes from a pool, which owns them.
+ * Represents a leaf node in a segment-tree like structure.  It points to its
+ * sibling nodes with plain pointers, and the tree owns its leaf nodes.
  */
 template<typename KeyT, typename ValueT>
 struct leaf_node : node_base
@@ -257,11 +145,7 @@ public:
         {
             leaf_node_ptr node2 = node1->next;
 
-            // The node pointer is either a plain pointer or a smart pointer.
-            leaf_node* p1 = &*node1;
-            leaf_node* p2 = node2 ? &*node2 : nullptr;
-
-            nonleaf_node* parent_node = make_parent_node(p1, p2);
+            nonleaf_node* parent_node = make_parent_node(node1, node2);
             node_list.push_back(parent_node);
 
             if (!node2 || !node2->next)
@@ -377,35 +261,6 @@ private:
     typename nonleaf_node_pool_type::iterator m_pool_pos_end;
 };
 
-template<typename KeyT, typename ValueT>
-void disconnect_all_nodes(node<KeyT, ValueT>* p)
-{
-    if (!p)
-        return;
-
-    p->prev.reset();
-    p->next.reset();
-    p->parent = nullptr;
-}
-
-template<typename KeyT, typename ValueT>
-void disconnect_leaf_nodes(node<KeyT, ValueT>* left_node, node<KeyT, ValueT>* right_node)
-{
-    if (!left_node || !right_node)
-        return;
-
-    // Go through all leaf nodes, and disconnect their links.
-    auto* cur_node = left_node;
-    do
-    {
-        auto* next_node = cur_node->next.get();
-        disconnect_all_nodes(cur_node);
-        cur_node = next_node;
-    } while (cur_node != right_node);
-
-    disconnect_all_nodes(right_node);
-}
-
 /**
  * Count the leaf nodes from left_end to right_end, both included.
  *
@@ -419,8 +274,7 @@ SizeT count_leaf_nodes(const NodeT* left_end, const NodeT* right_end) noexcept
     const auto* p = left_end;
     const auto* p_end = right_end;
 
-    // The next pointer is either a plain pointer or a smart pointer.
-    for (; p != p_end; p = &*p->next, ++leaf_count)
+    for (; p != p_end; p = p->next, ++leaf_count)
         ;
 
     return leaf_count;
