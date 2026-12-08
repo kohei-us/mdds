@@ -245,15 +245,28 @@ void segment_tree<KeyT, ValueT>::const_iterator_base::move_to_end()
 
 template<typename KeyT, typename ValueT>
 segment_tree<KeyT, ValueT>::segment_tree() noexcept(nothrow_default_constructible_v)
-    : m_root_node(nullptr), m_valid_tree(false)
+    : m_root_node(nullptr), m_left_leaf(nullptr), m_right_leaf(nullptr), m_valid_tree(false)
 {}
 
 template<typename KeyT, typename ValueT>
 segment_tree<KeyT, ValueT>::segment_tree(const segment_tree& r)
-    : m_segment_store(r.m_segment_store), m_root_node(nullptr), m_valid_tree(r.m_valid_tree)
+    : m_segment_store(r.m_segment_store), m_root_node(nullptr), m_left_leaf(nullptr), m_right_leaf(nullptr),
+      m_valid_tree(r.m_valid_tree)
 {
     if (m_valid_tree)
         build_tree();
+}
+
+template<typename KeyT, typename ValueT>
+segment_tree<KeyT, ValueT>::segment_tree(segment_tree&& r) noexcept(nothrow_move_constructible_v)
+    : m_nonleaf_node_pool(std::move(r.m_nonleaf_node_pool)), m_leaf_node_pool(std::move(r.m_leaf_node_pool)),
+      m_segment_store(std::move(r.m_segment_store)), m_tagged_nodes_map(std::move(r.m_tagged_nodes_map)),
+      m_root_node(r.m_root_node), m_left_leaf(r.m_left_leaf), m_right_leaf(r.m_right_leaf), m_valid_tree(r.m_valid_tree)
+{
+    r.m_root_node = nullptr;
+    r.m_left_leaf = nullptr;
+    r.m_right_leaf = nullptr;
+    r.m_valid_tree = false;
 }
 
 template<typename KeyT, typename ValueT>
@@ -332,7 +345,7 @@ void segment_tree<KeyT, ValueT>::build_tree()
     }
 
     // Count the number of leaf nodes.
-    auto leaf_count = st::detail::count_leaf_nodes<size_type>(m_left_leaf.get(), m_right_leaf.get());
+    auto leaf_count = st::detail::count_leaf_nodes<size_type>(m_left_leaf, m_right_leaf);
 
     // Determine the total number of non-leaf nodes needed to build the whole tree.
     size_t nonleaf_count = st::detail::count_needed_nonleaf_nodes(leaf_count);
@@ -408,7 +421,9 @@ void segment_tree<KeyT, ValueT>::build_leaf_nodes()
 {
     // NB: m_segment_store must not contain deleted segments!
 
-    disconnect_leaf_nodes(m_left_leaf.get(), m_right_leaf.get());
+    m_leaf_node_pool.clear();
+    m_left_leaf = nullptr;
+    m_right_leaf = nullptr;
 
     // Collect all boundary keys.
     std::vector<key_type> keys;
@@ -420,16 +435,7 @@ void segment_tree<KeyT, ValueT>::build_leaf_nodes()
         keys.push_back(v.end);
     }
 
-    create_leaf_node_instances(std::move(keys), m_left_leaf, m_right_leaf);
-}
-
-template<typename KeyT, typename ValueT>
-void segment_tree<KeyT, ValueT>::create_leaf_node_instances(std::vector<key_type> keys, node_ptr& left, node_ptr& right)
-{
-    left.reset();
-    right.reset();
-
-    if (keys.empty() || keys.size() < 2)
+    if (keys.size() < 2)
         // We need at least two keys in order to build tree.
         return;
 
@@ -437,32 +443,22 @@ void segment_tree<KeyT, ValueT>::create_leaf_node_instances(std::vector<key_type
     std::sort(keys.begin(), keys.end());
     keys.erase(std::unique(keys.begin(), keys.end()), keys.end());
 
-    auto it = keys.cbegin();
+    // Create one leaf node per key, and link each node to the one before it.
+    m_leaf_node_pool.resize(keys.size());
 
-    // left-most node
-    left.reset(new node);
-    left->key = *it;
+    node* prev_node = &m_leaf_node_pool.front();
+    prev_node->key = keys.front();
 
-    // move on to next.
-    left->next.reset(new node);
-    node_ptr prev_node = left;
-    node_ptr cur_node = left->next;
-    cur_node->prev = prev_node;
-
-    for (++it; it != keys.cend(); ++it)
+    for (std::size_t i = 1; i < keys.size(); ++i)
     {
-        cur_node->key = *it;
-
-        // move on to next
-        cur_node->next.reset(new node);
+        node* cur_node = &m_leaf_node_pool[i];
+        cur_node->key = keys[i];
+        st::detail::link_nodes(prev_node, cur_node);
         prev_node = cur_node;
-        cur_node = cur_node->next;
-        cur_node->prev = prev_node;
     }
 
-    // Remove the excess node.
-    prev_node->next.reset();
-    right = prev_node;
+    m_left_leaf = &m_leaf_node_pool.front();
+    m_right_leaf = &m_leaf_node_pool.back();
 }
 
 template<typename KeyT, typename ValueT>
@@ -521,11 +517,12 @@ template<typename KeyT, typename ValueT>
 void segment_tree<KeyT, ValueT>::swap(segment_tree& r) noexcept(nothrow_swappable_v)
 {
     m_nonleaf_node_pool.swap(r.m_nonleaf_node_pool);
+    m_leaf_node_pool.swap(r.m_leaf_node_pool);
     m_segment_store.swap(r.m_segment_store);
     m_tagged_nodes_map.swap(r.m_tagged_nodes_map);
     std::swap(m_root_node, r.m_root_node);
-    m_left_leaf.swap(r.m_left_leaf);
-    m_right_leaf.swap(r.m_right_leaf);
+    std::swap(m_left_leaf, r.m_left_leaf);
+    std::swap(m_right_leaf, r.m_right_leaf);
     std::swap(m_valid_tree, r.m_valid_tree);
 }
 
@@ -613,10 +610,10 @@ void segment_tree<KeyT, ValueT>::remove_value_pos(size_type pos)
 template<typename KeyT, typename ValueT>
 void segment_tree<KeyT, ValueT>::clear_all_nodes()
 {
-    disconnect_leaf_nodes(m_left_leaf.get(), m_right_leaf.get());
     m_nonleaf_node_pool.clear();
-    m_left_leaf.reset();
-    m_right_leaf.reset();
+    m_leaf_node_pool.clear();
+    m_left_leaf = nullptr;
+    m_right_leaf = nullptr;
     m_root_node = nullptr;
 }
 
@@ -713,7 +710,7 @@ auto segment_tree<KeyT, ValueT>::boundary_keys() const -> std::vector<key_type>
 template<typename KeyT, typename ValueT>
 void segment_tree<KeyT, ValueT>::check_integrity(const integrity_check_properties& props) const
 {
-    node* cur_node = m_left_leaf.get();
+    node* cur_node = m_left_leaf;
 
     const auto& segstore = m_segment_store;
     auto to_string = [&segstore](const value_chain_type& chain) -> std::string {
@@ -799,7 +796,7 @@ void segment_tree<KeyT, ValueT>::check_integrity(const integrity_check_propertie
             }
         }
 
-        cur_node = cur_node->next.get();
+        cur_node = cur_node->next;
     }
 
     if (cur_node)

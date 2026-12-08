@@ -117,7 +117,7 @@ private:
     };
 
 public:
-    using node = st::detail::node<key_type, leaf_value_type>;
+    using node = st::detail::leaf_node<key_type, leaf_value_type>;
     using node_ptr = typename node::node_ptr;
     using nonleaf_node = typename st::detail::nonleaf_node<key_type, nonleaf_value_type>;
 
@@ -247,16 +247,17 @@ private:
         std::is_nothrow_default_constructible_v<std::vector<nonleaf_node>> &&
         std::is_nothrow_default_constructible_v<segment_store_type> &&
         std::is_nothrow_default_constructible_v<value_to_nodes_type> &&
-        std::is_nothrow_default_constructible_v<node_ptr>;
+        std::is_nothrow_default_constructible_v<std::vector<node>>;
 
     static constexpr bool nothrow_move_constructible_v =
         std::is_nothrow_move_constructible_v<std::vector<nonleaf_node>> &&
         std::is_nothrow_move_constructible_v<segment_store_type> &&
-        std::is_nothrow_move_constructible_v<value_to_nodes_type> && std::is_nothrow_move_constructible_v<node_ptr>;
+        std::is_nothrow_move_constructible_v<value_to_nodes_type> &&
+        std::is_nothrow_move_constructible_v<std::vector<node>>;
 
     static constexpr bool nothrow_swappable_v =
         std::is_nothrow_swappable_v<std::vector<nonleaf_node>> && std::is_nothrow_swappable_v<segment_store_type> &&
-        std::is_nothrow_swappable_v<value_to_nodes_type> && std::is_nothrow_swappable_v<node_ptr>;
+        std::is_nothrow_swappable_v<value_to_nodes_type> && std::is_nothrow_swappable_v<std::vector<node>>;
 
     static constexpr bool nothrow_move_assignable_v = nothrow_move_constructible_v && nothrow_swappable_v;
 
@@ -334,7 +335,7 @@ public:
 
     segment_tree() noexcept(nothrow_default_constructible_v);
     segment_tree(const segment_tree& r);
-    segment_tree(segment_tree&& r) = default;
+    segment_tree(segment_tree&& r) noexcept(nothrow_move_constructible_v);
     ~segment_tree();
 
     segment_tree& operator=(const segment_tree& r);
@@ -456,10 +457,9 @@ public:
      *
      * @return number of leaf nodes.
      */
-    size_type leaf_size() const
-        noexcept(noexcept(st::detail::count_leaf_nodes<size_type>(m_left_leaf.get(), m_right_leaf.get())))
+    size_type leaf_size() const noexcept(noexcept(st::detail::count_leaf_nodes<size_type>(m_left_leaf, m_right_leaf)))
     {
-        return st::detail::count_leaf_nodes<size_type>(m_left_leaf.get(), m_right_leaf.get());
+        return st::detail::count_leaf_nodes<size_type>(m_left_leaf, m_right_leaf);
     }
 
     /**
@@ -491,8 +491,6 @@ public:
     void check_integrity(const integrity_check_properties& props) const;
 
 private:
-    static void create_leaf_node_instances(std::vector<key_type> keys, node_ptr& left, node_ptr& right);
-
     /**
      * Descend the tree from the root node, and mark appropriate nodes, both
      * leaf and non-leaf, based on segment's end points.  When marking nodes,
@@ -532,6 +530,11 @@ private:
     };
 
     std::vector<nonleaf_node> m_nonleaf_node_pool;
+
+    /**
+     * Storage for the leaf nodes, in the order of their keys.
+     */
+    std::vector<node> m_leaf_node_pool;
 
     /**
      * Storage for inserted segments.  Note that real values are only stored

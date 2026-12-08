@@ -76,6 +76,16 @@ mdds 4.1.0
   * node_ptr is now an alias of node*, and node no longer has the
     refcount member.
 
+* segment_tree
+
+  * leaf nodes are now stored in one array that the tree owns, and are
+    no longer reference-counted.  Building a tree makes one memory
+    allocation for all of its leaf nodes, in place of one allocation per
+    leaf node.
+
+  * node_ptr is now an alias of node*, and node no longer has the
+    refcount member.
+
 mdds 4.0.0
 
 * general

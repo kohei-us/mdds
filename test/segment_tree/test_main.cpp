@@ -200,13 +200,10 @@ void st_test_insert_search_removal()
     value_type A("A"), B("B"), C("C"), D("D"), E("E"), F("F"), G("G");
 
     build_and_dump(db);
-    TEST_ASSERT(db_type::node::get_instance_count() == 0);
 
     db.insert(0, 10, &A);
     build_and_dump(db);
     {
-        TEST_ASSERT(db_type::node::get_instance_count() == db.leaf_size());
-
         db_type::integrity_check_properties props;
         // clang-format off
         props.leaf_nodes = {
@@ -222,8 +219,6 @@ void st_test_insert_search_removal()
     db.insert(0, 5, &B);
     build_and_dump(db);
     {
-        TEST_ASSERT(db_type::node::get_instance_count() == db.leaf_size());
-
         db_type::integrity_check_properties props;
         // clang-format off
         props.leaf_nodes = {
@@ -240,8 +235,6 @@ void st_test_insert_search_removal()
     db.insert(5, 12, &C);
     build_and_dump(db);
     {
-        TEST_ASSERT(db_type::node::get_instance_count() == db.leaf_size());
-
         db_type::integrity_check_properties props;
         // clang-format off
         props.leaf_nodes = {
@@ -259,8 +252,6 @@ void st_test_insert_search_removal()
     db.insert(10, 24, &D);
     build_and_dump(db);
     {
-        TEST_ASSERT(db_type::node::get_instance_count() == db.leaf_size());
-
         db_type::integrity_check_properties props;
         // clang-format off
         props.leaf_nodes = {
@@ -279,8 +270,6 @@ void st_test_insert_search_removal()
     db.insert(4, 24, &E);
     build_and_dump(db);
     {
-        TEST_ASSERT(db_type::node::get_instance_count() == db.leaf_size());
-
         db_type::integrity_check_properties props;
         // clang-format off
         props.leaf_nodes = {
@@ -300,8 +289,6 @@ void st_test_insert_search_removal()
     db.insert(0, 26, &F);
     build_and_dump(db);
     {
-        TEST_ASSERT(db_type::node::get_instance_count() == db.leaf_size());
-
         db_type::integrity_check_properties props;
         // clang-format off
         props.leaf_nodes = {
@@ -322,8 +309,6 @@ void st_test_insert_search_removal()
     db.insert(12, 26, &G);
     build_and_dump(db);
     {
-        TEST_ASSERT(db_type::node::get_instance_count() == db.leaf_size());
-
         db_type::integrity_check_properties props;
         // clang-format off
         props.leaf_nodes = {
@@ -1373,11 +1358,6 @@ int main(int argc, char** argv)
         {
             st_test_perf_insertion();
         }
-
-        // At this point, all of the nodes created during the test run should have
-        // been destroyed.  If not, we are leaking memory.
-        typedef segment_tree<uint32_t, void*> db_type;
-        TEST_ASSERT(db_type::node::get_instance_count() == 0);
     }
     catch (const std::exception& e)
     {
