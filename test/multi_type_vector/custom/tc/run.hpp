@@ -31,6 +31,7 @@ void run_all_tests()
     mtv_test_basic_equality<mtv_type>();
     mtv_test_managed_block<mtv_type>();
     mtv_test_managed_block_resize<mtv_type>();
+    mtv_test_managed_block_set_cells<mtv_type>();
     mtv_test_transfer<mtv_type>();
     mtv_test_swap<mtv3_type>();
     mtv_test_swap_2<mtv3_type>();

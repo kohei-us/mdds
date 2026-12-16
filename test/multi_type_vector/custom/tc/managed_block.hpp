@@ -674,4 +674,41 @@ void mtv_test_managed_block_resize()
     TEST_ASSERT(muser_cell::instances == 0);
 }
 
+/**
+ * Set values that extend a block of their own type and overwrite the top of
+ * the managed block below it.
+ */
+template<typename mtv_type>
+void mtv_test_managed_block_set_cells()
+{
+    MDDS_TEST_FUNC_SCOPE;
+
+    TEST_ASSERT(muser_cell::instances == 0);
+
+    {
+        mtv_type db(6);
+        db.set(0, 1.1);
+        db.set(1, 1.2);
+        db.set(2, new muser_cell(2.1));
+        db.set(3, new muser_cell(2.2));
+        db.set(4, new muser_cell(2.3));
+        db.set(5, new muser_cell(2.4));
+        TEST_ASSERT(muser_cell::instances == 4);
+
+        std::vector<double> vals = {3.1, 3.2, 3.3};
+        db.set(1, vals.begin(), vals.end());
+        TEST_ASSERT(db.size() == 6);
+        TEST_ASSERT(db.block_size() == 2);
+
+        // The first two cells are deleted, and the last two are kept.
+        TEST_ASSERT(muser_cell::instances == 2);
+        TEST_ASSERT(db.template get<double>(0) == 1.1);
+        TEST_ASSERT(db.template get<double>(3) == 3.3);
+        TEST_ASSERT(db.template get<muser_cell*>(4)->value == 2.3);
+        TEST_ASSERT(db.template get<muser_cell*>(5)->value == 2.4);
+    }
+
+    TEST_ASSERT(muser_cell::instances == 0);
+}
+
 /* vim:set shiftwidth=4 softtabstop=4 expandtab: */
