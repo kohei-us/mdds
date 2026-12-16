@@ -185,6 +185,24 @@ void mtv_test_position_advance()
 
     pos = mtv_type::advance_position(pos, 10);
     TEST_ASSERT(pos.first == db.end());
+
+    // A step that does not fit in 32 bits, where size_type is wider than that.
+    const std::size_t large_size = std::size_t(3) << 31;
+    if (large_size > 0xFFFFFFFFu)
+    {
+        const auto steps = static_cast<std::ptrdiff_t>(large_size / 3 * 2);
+
+        mtv_type large(large_size);
+        pos = large.position(0);
+
+        pos = mtv_type::advance_position(pos, steps);
+        TEST_ASSERT(pos.first == large.begin());
+        TEST_ASSERT(mtv_type::logical_position(pos) == large_size / 3 * 2);
+
+        pos = mtv_type::advance_position(pos, -steps);
+        TEST_ASSERT(pos.first == large.begin());
+        TEST_ASSERT(mtv_type::logical_position(pos) == 0);
+    }
 }
 
 /* vim:set shiftwidth=4 softtabstop=4 expandtab: */

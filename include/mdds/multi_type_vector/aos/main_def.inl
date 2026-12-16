@@ -87,7 +87,7 @@ typename multi_type_vector<Traits>::position_type multi_type_vector<Traits>::nex
 
 template<typename Traits>
 typename multi_type_vector<Traits>::position_type multi_type_vector<Traits>::advance_position(
-    const position_type& pos, int steps)
+    const position_type& pos, std::ptrdiff_t steps)
 {
     return mdds::mtv::detail::advance_position<position_type>(pos, steps);
 }
@@ -113,7 +113,7 @@ typename multi_type_vector<Traits>::const_position_type multi_type_vector<Traits
 
 template<typename Traits>
 typename multi_type_vector<Traits>::const_position_type multi_type_vector<Traits>::advance_position(
-    const const_position_type& pos, int steps)
+    const const_position_type& pos, std::ptrdiff_t steps)
 {
     return mdds::mtv::detail::advance_position<const_position_type>(pos, steps);
 }

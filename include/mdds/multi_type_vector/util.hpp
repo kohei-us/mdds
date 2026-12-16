@@ -186,7 +186,7 @@ std::pair<_SizeT, bool> calc_input_end_position(const _T& it_begin, const _T& it
 }
 
 template<typename T>
-T advance_position(const T& pos, int steps)
+T advance_position(const T& pos, std::ptrdiff_t steps)
 {
     T ret = pos;
 
@@ -202,7 +202,7 @@ T advance_position(const T& pos, int steps)
             }
             else
             {
-                steps -= static_cast<int>(ret.first->size - ret.second);
+                steps -= static_cast<std::ptrdiff_t>(ret.first->size - ret.second);
                 ++ret.first;
                 ret.second = 0;
             }
@@ -212,14 +212,14 @@ T advance_position(const T& pos, int steps)
     {
         while (steps < 0)
         {
-            if (static_cast<int>(ret.second) >= -steps)
+            if (static_cast<std::ptrdiff_t>(ret.second) >= -steps)
             {
                 ret.second += steps;
                 break;
             }
             else
             {
-                steps += static_cast<int>(ret.second + 1);
+                steps += static_cast<std::ptrdiff_t>(ret.second + 1);
                 --ret.first;
                 ret.second = ret.first->size - 1;
             }

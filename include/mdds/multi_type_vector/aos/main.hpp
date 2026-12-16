@@ -206,7 +206,7 @@ public:
      *
      * @return position object that points to the new logical position.
      */
-    static position_type advance_position(const position_type& pos, int steps);
+    static position_type advance_position(const position_type& pos, std::ptrdiff_t steps);
 
     /**
      * Move the position object to the next logical position.  Caller must
@@ -227,7 +227,7 @@ public:
      *
      * @return position object that points to the new logical position.
      */
-    static const_position_type advance_position(const const_position_type& pos, int steps);
+    static const_position_type advance_position(const const_position_type& pos, std::ptrdiff_t steps);
 
     /**
      * Extract the logical position from a position object.
