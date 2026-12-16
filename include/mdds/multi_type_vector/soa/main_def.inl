@@ -4969,6 +4969,8 @@ base_element_block* multi_type_vector<Traits>::exchange_elements(
                     block_funcs::append_block(*dst_prev_data, *dst_next_data);
                     m_block_store.sizes[dst_index - 1] += m_block_store.sizes[dst_index + 1];
                     ++dst_erase_size;
+                    // Avoid overwriting the transferred elements.
+                    block_funcs::resize_block(*dst_next_data, 0);
                     delete_element_block(dst_index + 1);
                 }
 

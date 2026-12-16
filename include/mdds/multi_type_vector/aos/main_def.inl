@@ -3531,6 +3531,8 @@ base_element_block* multi_type_vector<Traits>::exchange_elements(
                     block_funcs::append_block(*blk_prev->data, *blk_next->data);
                     blk_prev->size += blk_next->size;
                     ++it_end;
+                    // Avoid overwriting the transferred elements.
+                    block_funcs::resize_block(*blk_next->data, 0);
                     delete_element_block(*blk_next);
                 }
 
