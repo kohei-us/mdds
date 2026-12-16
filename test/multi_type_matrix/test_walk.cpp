@@ -165,6 +165,29 @@ void mtm_test_walk_subset()
         func = mtx.walk(func, mtx_type::size_pair_type(1, 1), mtx_type::size_pair_type(2, 2));
         TEST_ASSERT(func.get_node_count() == 3);
     }
+    {
+        MDDS_TEST_FUNC_SCOPE_MSG("end position past the last row or column");
+
+        // The end position is the last row and column to visit.
+        mtx_type mtx(4, 4);
+        walk_element_block func;
+
+        try
+        {
+            mtx.walk(func, mtx_type::size_pair_type(1, 1), mtx_type::size_pair_type(4, 2));
+            TEST_ASSERT(!"size_error was expected for the end row");
+        }
+        catch (const mdds::size_error&)
+        {}
+
+        try
+        {
+            mtx.walk(func, mtx_type::size_pair_type(1, 1), mtx_type::size_pair_type(2, 4));
+            TEST_ASSERT(!"size_error was expected for the end column");
+        }
+        catch (const mdds::size_error&)
+        {}
+    }
 }
 
 template<typename _Blk>
@@ -387,6 +410,27 @@ void mtm_test_parallel_walk_non_equal_size()
     right.set(1, 0, std::string("B"));
     right.set(0, 1, std::string("C"));
     right.set(1, 1, std::string("D"));
+
+    {
+        // The end position is the last row and column to visit.
+        parallel_walk_element_block func("out-of-bound");
+
+        try
+        {
+            left.walk(func, right, mtx_type::size_pair_type(0, 0), mtx_type::size_pair_type(left.size().row, 1));
+            TEST_ASSERT(!"size_error was expected for the end row");
+        }
+        catch (const mdds::size_error&)
+        {}
+
+        try
+        {
+            left.walk(func, right, mtx_type::size_pair_type(0, 0), mtx_type::size_pair_type(1, left.size().column));
+            TEST_ASSERT(!"size_error was expected for the end column");
+        }
+        catch (const mdds::size_error&)
+        {}
+    }
 
     {
         // Only walk the top-left 2x2 range.
