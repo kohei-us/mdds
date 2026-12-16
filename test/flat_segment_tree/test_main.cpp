@@ -1756,6 +1756,12 @@ void fst_test_insert_state_changed()
     r = db.insert_front(-50, -2, 20);
     TEST_ASSERT(!r.second);
 
+    // Ends at the lower end, so no part of it is in bound.
+    r = db.insert_front(-50, 0, 20);
+    TEST_ASSERT(!r.second);
+    r = db.insert_back(-50, 0, 20);
+    TEST_ASSERT(!r.second);
+
     // Likewise, partially out-of-bound at the higher end.
     r = db.insert_front(800, 1200, 20);
     TEST_ASSERT(r.second);
