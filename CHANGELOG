@@ -10,6 +10,16 @@ mdds 4.1.0
     replaced a whole block that sat between two managed blocks of the
     same type as these elements.
 
+  * fixed set() to delete the managed elements it overwrites at the
+    top of a block, when the new values extend the block above it.
+
+  * advance_position() now takes its step as std::ptrdiff_t.
+
+* multi_type_matrix
+
+  * walk() now throws size_error when the end position of the range is
+    past the last row or column.
+
 * rtree
 
   * fixed several bugs in erase() that corrupted the tree when erasing
@@ -85,6 +95,9 @@ mdds 4.1.0
 
   * node_ptr is now an alias of node*, and node no longer has the
     refcount member.
+
+  * fixed insert_front(), insert_back() and insert() to refuse a
+    segment that ends at the minimum key.
 
 * segment_tree
 
