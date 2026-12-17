@@ -639,4 +639,39 @@ void mtv_test_managed_block()
     }
 }
 
+/**
+ * Shrink a managed block that does not start at the top of the container.
+ */
+template<typename mtv_type>
+void mtv_test_managed_block_resize()
+{
+    MDDS_TEST_FUNC_SCOPE;
+
+    TEST_ASSERT(muser_cell::instances == 0);
+
+    {
+        mtv_type db(6);
+        db.set(0, 1.1);
+        db.set(1, 1.2);
+        db.set(2, new muser_cell(2.1));
+        db.set(3, new muser_cell(2.2));
+        db.set(4, new muser_cell(2.3));
+        db.set(5, new muser_cell(2.4));
+        TEST_ASSERT(muser_cell::instances == 4);
+
+        db.resize(4);
+        TEST_ASSERT(db.size() == 4);
+        TEST_ASSERT(db.block_size() == 2);
+
+        // The last two cells are deleted, and the first two are kept.
+        TEST_ASSERT(muser_cell::instances == 2);
+        TEST_ASSERT(db.template get<double>(0) == 1.1);
+        TEST_ASSERT(db.template get<double>(1) == 1.2);
+        TEST_ASSERT(db.template get<muser_cell*>(2)->value == 2.1);
+        TEST_ASSERT(db.template get<muser_cell*>(3)->value == 2.2);
+    }
+
+    TEST_ASSERT(muser_cell::instances == 0);
+}
+
 /* vim:set shiftwidth=4 softtabstop=4 expandtab: */

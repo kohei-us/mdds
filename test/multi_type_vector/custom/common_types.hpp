@@ -25,20 +25,31 @@ struct user_cell
 
 /**
  * Managed user cell: the storing block manages the life cycle of these
- * cells.
+ * cells.  It counts its live instances, to verify that the block deletes each
+ * cell exactly once.
  */
 struct muser_cell
 {
+    static inline int instances = 0; // live-instance count; one per program, not per TU
+
     double value;
 
     muser_cell() : value(0.0)
-    {}
+    {
+        ++instances;
+    }
     muser_cell(const muser_cell& r) : value(r.value)
-    {}
+    {
+        ++instances;
+    }
     muser_cell(double _v) : value(_v)
-    {}
+    {
+        ++instances;
+    }
     ~muser_cell()
-    {}
+    {
+        --instances;
+    }
 };
 
 enum my_fruit_type

@@ -169,4 +169,49 @@ void mtv_test_swap_2()
     TEST_ASSERT(db2.template get<std::string>(1) == "foo");
 }
 
+/**
+ * Swap managed cells with a block that sits between two managed blocks.  The
+ * three blocks in the destination merge into one.
+ */
+template<typename mtv3_type>
+void mtv_test_swap_merge_managed_blocks()
+{
+    MDDS_TEST_FUNC_SCOPE;
+
+    TEST_ASSERT(muser_cell::instances == 0);
+
+    {
+        mtv3_type db1(6), db2(2);
+
+        db1.set(0, new muser_cell(1.1));
+        db1.set(1, new muser_cell(1.2));
+        db1.set(2, 2.1);
+        db1.set(3, 2.2);
+        db1.set(4, new muser_cell(1.5));
+        db1.set(5, new muser_cell(1.6));
+
+        db2.set(0, new muser_cell(1.3));
+        db2.set(1, new muser_cell(1.4));
+        TEST_ASSERT(muser_cell::instances == 6);
+
+        // Swap the managed cells at positions 0-1 in db2 with the doubles at positions 2-3 in db1.
+        db2.swap(0, 1, db1, 2);
+        TEST_ASSERT(db1.block_size() == 1);
+        TEST_ASSERT(db2.block_size() == 1);
+
+        // No cell is deleted during the swap.
+        TEST_ASSERT(muser_cell::instances == 6);
+        TEST_ASSERT(db1.template get<muser_cell*>(0)->value == 1.1);
+        TEST_ASSERT(db1.template get<muser_cell*>(1)->value == 1.2);
+        TEST_ASSERT(db1.template get<muser_cell*>(2)->value == 1.3);
+        TEST_ASSERT(db1.template get<muser_cell*>(3)->value == 1.4);
+        TEST_ASSERT(db1.template get<muser_cell*>(4)->value == 1.5);
+        TEST_ASSERT(db1.template get<muser_cell*>(5)->value == 1.6);
+        TEST_ASSERT(db2.template get<double>(0) == 2.1);
+        TEST_ASSERT(db2.template get<double>(1) == 2.2);
+    }
+
+    TEST_ASSERT(muser_cell::instances == 0);
+}
+
 /* vim:set shiftwidth=4 softtabstop=4 expandtab: */

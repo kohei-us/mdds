@@ -1,5 +1,15 @@
 mdds 4.1.0
 
+* multi_type_vector
+
+  * fixed resize() to delete the right elements when it shrinks a
+    managed block that does not start at the top of the container.
+
+  * fixed swap() to no longer delete managed elements that are still
+    in the container.  This happened when the elements swapped in
+    replaced a whole block that sat between two managed blocks of the
+    same type as these elements.
+
 * rtree
 
   * fixed several bugs in erase() that corrupted the tree when erasing
